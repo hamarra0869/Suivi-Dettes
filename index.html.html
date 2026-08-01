@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CashFlow Debt — Recouvrement Crédits TPE</title>
+  
+  <meta name="theme-color" content="#0F5132">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CashFlow Debt">
+  <meta name="description" content="Micro-application de gestion de crédits et relances WhatsApp pour TPE">
+
+  <link rel="manifest" href='data:application/manifest+json,{"name":"CashFlow Debt","short_name":"CashFlow","start_url":".","display":"standalone","background_color":"#F8FAFC","theme_color":"#0F5132","icons":[{"src":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22><rect width=%22512%22 height=%22512%22 rx=%22100%22 fill=%22%230F5132%22/><text x=%2250%25%22 y=%2255%25%22 font-size=%22260%22 font-family=%22sans-serif%22 font-weight=%22bold%22 fill=%22%2325D366%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22>⚡</text></svg>","sizes":"512x512","type":"image/svg+xml"}]}'>
+
+  <style>
+    :root {
+      --wa-green: #25D366;
+      --wa-dark-green: #0F5132;
+      --wa-teal: #128C7E;
+      --alert-red: #DC3545;
+      --alert-red-bg: #FDF2F2;
+      --warn-orange: #FD7E14;
+      --warn-orange-bg: #FFF9F5;
+      --success-green: #198754;
+      --success-green-bg: #F2FAF5;
+      --bg-app: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --text-dark: #0F172A;
+      --text-gray: #64748B;
+      --border-color: #E2E8F0;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+      --shadow-premium: 0 8px 24px -4px rgba(15, 81, 50, 0.12), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: var(--font-family); background-color: var(--bg-app); color: var(--text-dark); line-height: 1.4; user-select: none; -webkit-user-select: none; overflow-x: hidden; padding-bottom: 24px; }
+    input, textarea, select { user-select: auto; -webkit-user-select: auto; }
+
+    .app-shell { max-width: 480px; margin: 0 auto; min-height: 100vh; background-color: var(--bg-app); position: relative; display: flex; flex-direction: column; box-shadow: 0 0 20px rgba(0,0,0,0.05); }
+    .app-header { background: rgba(15, 81, 50, 0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #FFFFFF; padding: 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .app-header h1 { font-size: 18pt; font-weight: 700; display: flex; align-items: center; }
+    .header-actions { display: flex; gap: 8px; }
+
+    .text-h1 { font-size: 22pt; font-weight: 700; }
+    .text-h2 { font-size: 18pt; font-weight: 600; }
+    .text-body { font-size: 16pt; font-weight: 400; }
+    .text-caption { font-size: 14pt; font-weight: 500; }
+    .text-muted { color: var(--text-gray); }
+    .text-danger { color: var(--alert-red); }
+    .text-left { text-align: left !important; }
+
+    .bg-teal { background-color: var(--wa-teal) !important; }
+    .bg-dark { background-color: var(--text-dark) !important; }
+
+    .view { display: none; padding: 16px; flex: 1; animation: fadeIn 0.2s ease-in-out; }
+    .view.active { display: block; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .view-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .summary-card { background: linear-gradient(135deg, #0F5132 0%, #128C7E 100%); color: #FFFFFF; border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 10px 25px -5px rgba(15, 81, 50, 0.3); margin-bottom: 16px; text-align: center; contain: content; }
+    .summary-card .label { font-size: 12pt; text-transform: uppercase; color: rgba(255,255,255,0.85); font-weight: 600; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .summary-card .amount { font-weight: 800; font-size: 28pt; margin-bottom: 4px; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+    .summary-card .subtext { color: rgba(255,255,255,0.9); font-size: 13pt; }
+
+    .summary-card-surface { background: var(--bg-surface); color: var(--text-dark); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); }
+    .summary-card-surface .label { color: var(--text-gray); }
+
+    .search-box { position: relative; margin-bottom: 16px; }
+    .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; color: var(--text-gray); }
+    .search-input { width: 100%; height: 50px; padding: 0 16px 0 44px; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 16pt; outline: none; }
+    .search-input:focus { border-color: var(--wa-teal); }
+
+    .filter-tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+    .tab-btn { flex: 1; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-surface); font-size: 14pt; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+    .tab-btn.active { background: var(--wa-dark-green); color: white; border-color: var(--wa-dark-green); }
+
+    .client-card { background: var(--bg-surface); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px; border: 1px solid var(--border-color); box-shadow: var(--shadow-premium); transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s ease; cursor: pointer; contain: content; }
+    .client-card:active { transform: scale(0.97); }
+    .client-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .client-name { font-size: 17pt; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .client-amount { font-size: 17pt; font-weight: 700; color: var(--text-dark); font-variant-numeric: tabular-nums; }
+    .status-badge { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 12pt; font-weight: 600; margin-bottom: 12px; }
+    .status-overdue { background: var(--alert-red-bg); color: var(--alert-red); }
+    .status-warning { background: var(--warn-orange-bg); color: var(--warn-orange); }
+
+    .client-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-primary, .btn-secondary, .btn-action, .btn-wa { display: flex; align-items: center; justify-content: center; border: none; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s; }
+    .btn-primary:active, .btn-secondary:active, .fab:active, .btn-action:active { transform: scale(0.97); }
+    .btn-primary:disabled, .btn-action:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+
+    .btn-primary { width: 100%; height: 56px; background: var(--wa-dark-green); color: white; font-size: 16pt; margin-top: 16px; }
+    .btn-secondary { width: 100%; height: 48px; background: transparent; color: var(--text-gray); font-size: 15pt; }
+    .btn-inline { width: auto; margin: 0; padding: 0 8px; }
+    .btn-danger { color: var(--alert-red); }
+
+    .btn-action { flex: 1; height: 48px; border-radius: var(--radius-sm); border: none; font-size: 14pt; font-weight: 600; gap: 6px; }
+    .btn-wa { background: var(--wa-green); color: white; }
+    .btn-pay { background: #E2E8F0; color: var(--text-dark); }
+    
+    .icon-btn { background: rgba(255,255,255,0.15); border: none; color: white; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 18px; }
+
+    .fab { position: fixed; bottom: 24px; right: 16px; width: 60px; height: 60px; border-radius: 50%; background: var(--wa-green); color: white; font-size: 30px; box-shadow: var(--shadow-lg); z-index: 40; border: none; cursor: pointer; transition: transform 0.15s ease; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 13pt; font-weight: 700; color: var(--text-gray); margin-bottom: 6px; text-transform: uppercase; }
+    .form-input, .form-select { width: 100%; height: 54px; padding: 0 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 16pt; background: var(--bg-surface); outline: none; }
+    .text-area { height: 90px; padding: 12px; resize: none; font-size: 12pt; }
+    .form-input:focus, .form-select:focus { border-color: var(--wa-teal); }
+
+    .modal-backdrop { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; }
+    .modal-backdrop.active { display: flex; }
+
+    .modal-sheet { background: var(--bg-surface); width: 100%; max-width: 480px; border-radius: 20px; padding: 24px; will-change: transform; max-height: 90vh; overflow-y: auto; animation: slideUp 0.25s cubic-bezier(0, 0, 0.2, 1); box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25); }
+    .modal-sheet::before { content: ''; display: block; width: 36px; height: 4px; background: var(--border-color); border-radius: 2px; margin: 0 auto 16px auto; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .tone-selector { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tone-btn { flex: 1; padding: 10px 4px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-surface); font-size: 13pt; font-weight: 600; cursor: pointer; text-align: center; }
+    .tone-btn.active { background: var(--wa-teal); color: white; border-color: var(--wa-teal); }
+
+    .preview-box { background: #EFEAE2; border-radius: var(--radius-md); padding: 14px; font-size: 14pt; border-left: 4px solid var(--wa-green); white-space: pre-line; margin-bottom: 16px; color: #303030; line-height: 1.4; }
+    .info-box { background: var(--bg-app); padding: 12px; border-radius: var(--radius-sm); margin-bottom: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .history-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-color); font-size: 14pt; font-variant-numeric: tabular-nums; }
+
+    .pro-badge { background: #FFD700; color: #000; font-size: 10pt; padding: 2px 6px; border-radius: 4px; font-weight: 800; margin-left: 6px; }
+    .privacy-footer { text-align: center; padding: 16px; font-size: 12pt; color: var(--text-gray); }
+
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #0F172A; color: white; padding: 12px 20px; border-radius: 25px; font-size: 14pt; z-index: 200; box-shadow: var(--shadow-md); display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <h1>⚡ CashFlow Debt <span id="proBadge" class="pro-badge" style="display:none;">PRO</span></h1>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="app.navigate('backup')" aria-label="Sauvegarde" title="Sauvegarde">💾</button>
+        <button class="icon-btn" onclick="app.showProModal()" aria-label="Licence Pro" title="Licence Pro">🔑</button>
+      </div>
+    </header>
+
+    <!-- VUE 1 : DASHBOARD -->
+    <main id="view-dashboard" class="view active">
+      <section class="summary-card">
+        <div class="label">Encours Total Clients</div>
+        <div class="amount" id="totalDebtAmount">0 FCFA</div>
+        <div class="subtext"><span id="activeClientCount">0</span> client(s) en attente</div>
+      </section>
+
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-input" id="searchInput" placeholder="Rechercher un client..." oninput="app.debouncedRender()">
+      </div>
+
+      <nav class="filter-tabs" aria-label="Filtres clients">
+        <button class="tab-btn active" onclick="app.setFilter('all', this)">Tous (<span id="countAll">0</span>)</button>
+        <button class="tab-btn" onclick="app.setFilter('overdue', this)">🔴 Retard (<span id="countOverdue">0</span>)</button>
+        <button class="tab-btn" onclick="app.setFilter('active', this)">🟠 En cours (<span id="countActive">0</span>)</button>
+      </nav>
+
+      <section id="clientList" aria-label="Liste des crédits clients"></section>
+
+      <footer class="privacy-footer">
+        🔒 Données 100% privées stockées sur ce téléphone
+      </footer>
+
+      <button class="fab" onclick="app.openNewCreditForm()" aria-label="Nouveau Crédit" title="Nouveau Crédit">+</button>
+    </main>
+
+    <!-- VUE 2 : SAISIE -->
+    <main id="view-new-credit" class="view">
+      <div class="view-header">
+        <button class="btn-secondary btn-inline" onclick="app.navigate('dashboard')">← Annuler</button>
+        <h2 class="text-h2">Nouveau Crédit</h2>
+        <div style="width:60px;"></div>
+      </div>
+
+      <form id="creditForm" onsubmit="app.handleSaveCredit(event)">
+        <div class="form-group">
+          <label class="form-label" for="clientName">Qui a pris le crédit ?</label>
+          <input type="text" id="clientName" class="form-input" placeholder="Ex: Maman Awa, Kouassi..." required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="clientPhone">Numéro WhatsApp (avec indicatif)</label>
+          <input type="tel" id="clientPhone" class="form-input" placeholder="+2250700000000" value="+225" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="creditAmount">Montant du Crédit (FCFA)</label>
+          <input type="number" id="creditAmount" class="form-input" inputmode="numeric" placeholder="25 000" min="1" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="dueDateSelect">Date de Règlement Prévue</label>
+          <select id="dueDateSelect" class="form-select">
+            <option value="7">📅 Dans 7 jours (Par défaut)</option>
+            <option value="3">⚡ Dans 3 jours</option>
+            <option value="14">🗓️ Dans 14 jours</option>
+            <option value="30">📅 Dans 30 jours</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="creditNote">Note / Articles pris (Optionnel)</label>
+          <input type="text" id="creditNote" class="form-input" placeholder="Ex: Sac de riz, 2 huiles...">
+        </div>
+
+        <button type="submit" id="submitCreditBtn" class="btn-primary">💾 ENREGISTRER LE CRÉDIT</button>
+      </form>
+    </main>
+
+    <!-- VUE 3 : FICHE CLIENT -->
+    <main id="view-client-detail" class="view">
+      <div class="view-header">
+        <button class="btn-secondary btn-inline" onclick="app.navigate('dashboard')">← Retour</button>
+        <h2 class="text-h2">Fiche Client</h2>
+        <button class="btn-secondary btn-inline btn-danger" onclick="app.deleteCurrentClient()">🗑️</button>
+      </div>
+
+      <section class="summary-card summary-card-surface text-left">
+        <h2 class="text-h1" id="detailName">Client</h2>
+        <div class="text-muted" id="detailPhone">+225 --</div>
+        <div class="label" style="margin-top: 10px;">Reste à Payer</div>
+        <div class="amount text-danger" id="detailRemaining">0 FCFA</div>
+        <div class="text-caption text-muted" id="detailDueDate">Échéance : --/--/----</div>
+      </section>
+
+      <section class="summary-card summary-card-surface text-left">
+        <div class="label" style="margin-bottom:10px;">💬 RELANCER SUR WHATSAPP</div>
+        
+        <div class="tone-selector">
+          <button class="tone-btn active" onclick="app.setTone('polite', this)">😊 Amical</button>
+          <button class="tone-btn" onclick="app.setTone('standard', this)">⚖️ Standard</button>
+          <button class="tone-btn" onclick="app.setTone('firm', this)">⚠️ Ferme</button>
+        </div>
+
+        <div class="preview-box" id="whatsappPreview">Chargement du message...</div>
+
+        <button class="btn-primary bg-teal" style="height:52px; margin-top:0;" onclick="app.sendWhatsAppReminder()">
+          💬 ENVOYER SUR WHATSAPP (1-CLIC)
+        </button>
+      </section>
+
+      <button class="btn-primary bg-dark" style="margin-bottom:20px;" onclick="app.openPaymentModal()">
+        💵 + ENREGISTRER UN PAIEMENT
+      </button>
+
+      <section class="summary-card summary-card-surface text-left">
+        <div class="label">Historique des Opérations</div>
+        <div class="history-list" id="detailHistory"></div>
+      </section>
+    </main>
+
+    <!-- VUE 4 : SAUVEGARDE -->
+    <main id="view-backup" class="view">
+      <div class="view-header">
+        <button class="btn-secondary btn-inline" onclick="app.navigate('dashboard')">← Retour</button>
+        <h2 class="text-h2">Sauvegarde & Secours</h2>
+        <div style="width:60px;"></div>
+      </div>
+
+      <section class="summary-card summary-card-surface text-left">
+        <h3 class="text-h2" style="margin-bottom:8px;">🔒 Vos données sont en sécurité</h3>
+        <p class="text-body text-muted" style="font-size:13pt;">
+          Vos informations restent 100% localisées sur ce téléphone. Générez une sauvegarde régulièrement.
+        </p>
+      </section>
+
+      <section class="summary-card summary-card-surface text-left">
+        <div class="label">💾 Sauvegarder sur WhatsApp</div>
+        <button class="btn-primary" style="margin-top:10px;" onclick="app.exportToWhatsApp()">📲 ENVOYER MA SAUVEGARDE SUR WHATSAPP</button>
+      </section>
+
+      <section class="summary-card summary-card-surface text-left" style="margin-top:16px;">
+        <div class="label">📥 Restaurer mes données</div>
+        <textarea id="restoreInput" class="form-input text-area" placeholder="Coller le code de sauvegarde ici..."></textarea>
+        <button class="btn-primary bg-dark" style="margin-top:10px;" onclick="app.importFromBackup()">🔄 RESTAURER LES DONNÉES</button>
+      </section>
+    </main>
+
+  </div>
+
+  <!-- MODALE : PAIEMENT -->
+  <div class="modal-backdrop" id="paymentModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <h2 class="text-h2" style="margin-bottom:8px;">Encaisse un Acompte</h2>
+      <div class="text-body text-muted" id="modalClientInfo" style="margin-bottom:16px;">Client : -</div>
+
+      <div class="form-group">
+        <label class="form-label" for="paymentAmount">Somme reçue aujourd'hui (FCFA)</label>
+        <input type="number" id="paymentAmount" class="form-input" inputmode="numeric" placeholder="10 000" min="1" oninput="app.calcNewBalance()">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="paymentMethod">Mode de Paiement</label>
+        <select id="paymentMethod" class="form-select">
+          <option value="Espèces">💵 Espèces / Cash</option>
+          <option value="Wave">🌊 Wave</option>
+          <option value="Orange Money">🍊 Orange Money</option>
+          <option value="MTN MoMo">🟡 MTN Mobile Money</option>
+          <option value="Moov Money">🔵 Moov Money</option>
+        </select>
+      </div>
+
+      <div class="info-box" id="modalNewBalance">📊 Nouveau solde calculé : 0 FCFA</div>
+
+      <button class="btn-primary" id="submitPaymentBtn" style="margin-top:0;" onclick="app.submitPayment()">✅ VALIDER LE PAIEMENT</button>
+      <button class="btn-secondary" onclick="app.closePaymentModal()">Annuler</button>
+    </div>
+  </div>
+
+  <!-- MODALE : PRO -->
+  <div class="modal-backdrop" id="proModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <h2 class="text-h2" style="margin-bottom:8px;">⚡ Version Illimitée PRO</h2>
+      <p class="text-body text-muted" style="font-size:13pt; margin-bottom:16px;">
+        Achetez votre clé d'activation à vie pour <strong>5 000 FCFA</strong> pour débloquer la limite de 5 crédits.
+      </p>
+
+      <div class="form-group">
+        <label class="form-label" for="proKeyInput">Clé d'Activation</label>
+        <input type="text" id="proKeyInput" class="form-input" placeholder="EX: CF-PRO-XXXX">
+      </div>
+
+      <button class="btn-primary" id="activateProBtn" style="margin-top:0;" onclick="app.activateProKey()">🔑 ACTIVER LA LICENCE PRO</button>
+      <button class="btn-secondary" onclick="app.closeProModal()">Fermer</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">Action effectuée</div>
+
+  <!-- JAVASCRIPT ENGINE DÉFINITIF & PUR -->
+  <script>
+    const STORE_KEY = 'cfd_v2';
+    const MAX_FREE_CLIENTS = 5;
+
+    // Formateur monétaire global unique
+    const currencyFormatter = new Intl.NumberFormat('fr-FR');
+    const formatFCFA = (amount) => currencyFormatter.format(amount) + ' FCFA';
+
+    // Utilitaires Purs
+    const utf8ToB64 = (str) => btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (m, p1) => String.fromCharCode('0x' + p1)));
+    const b64ToUtf8 = (str) => decodeURIComponent(Array.prototype.map.call(atob(str), c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    const formatDate = (isoStr) => isoStr ? new Date(isoStr).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    
+    // Déclencheur Haptique Subtil
+    const triggerHaptic = () => { if ('vibrate' in navigator) navigator.vibrate(15); };
+
+    class DataCompactor {
+      static compress(state) {
+        return {
+          v: state.version,
+          p: state.isPro ? 1 : 0,
+          c: state.clients.map(c => ({
+            i: c.id, n: c.name, p: c.phone, ia: c.initialAmount, pa: c.paidAmount, dd: c.dueDate, ca: c.createdAt,
+            h: c.history.map(h => ({ i: h.id, t: h.type === 'credit' ? 1 : 2, a: h.amount, d: h.date, nt: h.note }))
+          }))
+        };
+      }
+
+      static decompress(compact) {
+        if (!compact) return null;
+        return {
+          version: compact.v || '1.0',
+          isPro: compact.p === 1,
+          currentFilter: 'all',
+          activeClientId: null,
+          selectedTone: 'polite',
+          clients: (compact.c || []).map(c => ({
+            id: c.i, name: c.n, phone: c.p, initialAmount: c.ia, paidAmount: c.pa, dueDate: c.dd, createdAt: c.ca,
+            history: (c.h || []).map(h => ({ id: h.i, type: h.t === 1 ? 'credit' : 'payment', amount: h.a, date: h.d, note: h.nt }))
+          }))
+        };
+      }
+    }
+
+    class CashFlowApp {
+      constructor() {
+        const rawState = this.loadState() || {
+          version: '1.0', isPro: false, currentFilter: 'all', activeClientId: null, selectedTone: 'polite', clients: []
+        };
+
+        this.saveScheduled = false;
+        this.state = new Proxy(rawState, {
+          set: (target, prop, value) => {
+            target[prop] = value;
+            this.scheduleSave();
+            return true;
+          }
+        });
+
+        this.cardCache = new Map();
+        this.clientIndex = new Map();
+        this.reindexClients();
+
+        this.debouncedRender = this.debounce(() => this.renderDashboard(), 100);
+        this.bindEvents();
+      }
+
+      reindexClients() {
+        this.clientIndex.clear();
+        this.state.clients.forEach(c => this.clientIndex.set(c.id, c));
+      }
+
+      loadState() {
+        try {
+          const oldData = localStorage.getItem('cashflow_debt_v1');
+          if (oldData) {
+            const parsedOld = JSON.parse(oldData);
+            localStorage.removeItem('cashflow_debt_v1');
+            return parsedOld;
+          }
+          const rawData = localStorage.getItem(STORE_KEY);
+          return rawData ? DataCompactor.decompress(JSON.parse(rawData)) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      scheduleSave() {
+        if (this.saveScheduled) return;
+        this.saveScheduled = true;
+        const schedule = window.requestIdleCallback || ((cb) => setTimeout(cb, 100));
+        schedule(() => {
+          try {
+            const compressed = DataCompactor.compress(this.state);
+            localStorage.setItem(STORE_KEY, JSON.stringify(compressed));
+          } catch (e) {
+            this.showToast("⚠️ Mémoire pleine.");
+          }
+          this.saveScheduled = false;
+        });
+      }
+
+      debounce(func, wait) {
+        let timeout;
+        return (...args) => {
+          clearTimeout(timeout);
+          timeout = setTimeout(() => func.apply(this, args), wait);
+        };
+      }
+
+      navigate(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        const targetView = document.getElementById(`view-${viewId}`);
+        if (targetView) {
+          targetView.classList.add('active');
+          window.scrollTo(0, 0);
+        }
+        if (viewId === 'dashboard') this.renderDashboard();
+      }
+
+      openNewCreditForm() {
+        const activeCount = this.state.clients.filter(c => (c.initialAmount - c.paidAmount) > 0).length;
+        if (!this.state.isPro && activeCount >= MAX_FREE_CLIENTS) {
+          this.showProModal();
+          return;
+        }
+        document.getElementById('creditForm').reset();
+        document.getElementById('clientPhone').value = "+225";
+        document.getElementById('submitCreditBtn').disabled = false;
+        this.navigate('new-credit');
+      }
+
+      handleSaveCredit(event) {
+        event.preventDefault();
+        const btn = document.getElementById('submitCreditBtn');
+        btn.disabled = true;
+
+        const name = document.getElementById('clientName').value.trim();
+        const phone = document.getElementById('clientPhone').value.trim();
+        const amount = parseFloat(document.getElementById('creditAmount').value);
+        const daysToDue = parseInt(document.getElementById('dueDateSelect').value, 10);
+        const note = document.getElementById('creditNote').value.trim();
+
+        if (!/^\+[1-9]\d{8,14}$/.test(phone.replace(/\s+/g, ''))) {
+          alert("Numéro WhatsApp invalide. Format attendu : +2250700000000");
+          btn.disabled = false;
+          return;
+        }
+
+        if (!name || isNaN(amount) || amount <= 0) {
+          alert("Veuillez remplir correctement les champs obligatoires.");
+          btn.disabled = false;
+          return;
+        }
+
+        const dueDate = new Date();
+        dueDate.setDate(dueDate.getDate() + daysToDue);
+        dueDate.setHours(23, 59, 59, 999);
+
+        const newClient = {
+          id: 'c_' + Date.now(),
+          name: name,
+          phone: phone.replace(/\s+/g, ''),
+          initialAmount: amount,
+          paidAmount: 0,
+          dueDate: dueDate.toISOString(),
+          createdAt: new Date().toISOString(),
+          history: [{ id: 'op_' + Date.now(), type: 'credit', amount: amount, date: new Date().toISOString(), note: note || 'Crédit initial' }]
+        };
+
+        this.state.clients.unshift(newClient);
+        this.reindexClients();
+        triggerHaptic();
+        this.showToast("✅ Crédit enregistré avec succès");
+        this.navigate('dashboard');
+        btn.disabled = false;
+      }
+
+      openClientDetail(id) {
+        const client = this.clientIndex.get(id);
+        if (!client) return;
+
+        this.state.activeClientId = id;
+        const remaining = Math.max(0, client.initialAmount - client.paidAmount);
+
+        document.getElementById('detailName').textContent = client.name;
+        document.getElementById('detailPhone').textContent = client.phone;
+        document.getElementById('detailRemaining').textContent = formatFCFA(remaining);
+        document.getElementById('detailDueDate').textContent = `Échéance : ${formatDate(client.dueDate)}`;
+
+        // Construction du DOM pur et sécurisé (Sans innerHTML)
+        const historyList = document.getElementById('detailHistory');
+        historyList.textContent = '';
+
+        const fragment = document.createDocumentFragment();
+        client.history.forEach(h => {
+          const item = document.createElement('div');
+          item.className = 'history-item';
+
+          const leftCol = document.createElement('div');
+          
+          const title = document.createElement('strong');
+          title.textContent = h.type === 'credit' ? '📦 Crédit' : '💵 Acompte';
+          
+          const noteSpan = document.createElement('span');
+          noteSpan.textContent = ` (${h.note || 'Règlement'})`;
+          
+          const dateBreak = document.createElement('br');
+          
+          const dateSmall = document.createElement('small');
+          dateSmall.className = 'text-muted';
+          dateSmall.textContent = formatDate(h.date);
+
+          leftCol.appendChild(title);
+          leftCol.appendChild(noteSpan);
+          leftCol.appendChild(dateBreak);
+          leftCol.appendChild(dateSmall);
+
+          const rightCol = document.createElement('div');
+          rightCol.style.fontWeight = '700';
+          rightCol.style.color = h.type === 'credit' ? 'var(--alert-red)' : 'var(--success-green)';
+          rightCol.textContent = `${h.type === 'credit' ? '+' : '-'}${formatFCFA(h.amount)}`;
+
+          item.appendChild(leftCol);
+          item.appendChild(rightCol);
+          fragment.appendChild(item);
+        });
+
+        historyList.appendChild(fragment);
+        this.updateWhatsAppPreview();
+        this.navigate('client-detail');
+      }
+
+      setTone(tone, btnEl) {
+        this.state.selectedTone = tone;
+        document.querySelectorAll('.tone-selector .tone-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+        this.updateWhatsAppPreview();
+      }
+
+      updateWhatsAppPreview() {
+        const client = this.clientIndex.get(this.state.activeClientId);
+        if (!client) return;
+
+        const remaining = Math.max(0, client.initialAmount - client.paidAmount);
+        const tone = this.state.selectedTone;
+        let message = "";
+
+        if (tone === 'polite') {
+          message = `Bonjour ${client.name} 😊, petit rappel amical concernant votre solde de ${formatFCFA(remaining)} chez nous. Merci de nous indiquer quand vous pourrez passer régulariser ! Bonne journée.`;
+        } else if (tone === 'standard') {
+          message = `Bonjour ${client.name}, nous vous informons que le montant restant dû de votre crédit est de ${formatFCFA(remaining)}. Merci de procéder au règlement dès que possible. Cordialement.`;
+        } else if (tone === 'firm') {
+          message = `RAPPEL IMPORTANT : Mme/M. ${client.name}, votre délai de paiement pour la somme de ${formatFCFA(remaining)} est dépassé. Merci de régler ce solde aujourd'hui afin d'éviter tout désagrément.`;
+        }
+
+        document.getElementById('whatsappPreview').textContent = message;
+      }
+
+      sendWhatsAppReminder() {
+        const client = this.clientIndex.get(this.state.activeClientId);
+        if (!client) return;
+        const text = encodeURIComponent(document.getElementById('whatsappPreview').textContent);
+        window.open(`https://wa.me/${client.phone.replace(/[^0-9]/g, '')}?text=${text}`, '_blank');
+      }
+
+      quickWhatsApp(clientId) {
+        const client = this.clientIndex.get(clientId);
+        if (!client) return;
+        const remaining = Math.max(0, client.initialAmount - client.paidAmount);
+        const message = `Bonjour ${client.name} 😊, petit rappel amical concernant votre solde de ${formatFCFA(remaining)}. Merci de nous indiquer quand vous pourrez passer régulariser !`;
+        window.open(`https://wa.me/${client.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`, '_blank');
+      }
+
+      deleteCurrentClient() {
+        if (confirm("Voulez-vous vraiment supprimer ce client et l'intégralité de son historique ?")) {
+          this.state.clients = this.state.clients.filter(c => c.id !== this.state.activeClientId);
+          this.cardCache.delete(this.state.activeClientId);
+          this.reindexClients();
+          triggerHaptic();
+          this.showToast("🗑️ Client supprimé");
+          this.navigate('dashboard');
+        }
+      }
+
+      renderDashboard() {
+        const clientListContainer = document.getElementById('clientList');
+        const searchValue = document.getElementById('searchInput').value.toLowerCase().trim();
+        
+        let totalDebt = 0, activeClientCount = 0, countOverdue = 0, countActive = 0;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        this.state.clients.forEach(c => {
+          const remaining = c.initialAmount - c.paidAmount;
+          if (remaining > 0) {
+            totalDebt += remaining;
+            activeClientCount++;
+            const dueDate = new Date(c.dueDate);
+            dueDate.setHours(23, 59, 59, 999);
+            if (dueDate < today) countOverdue++;
+            else countActive++;
+          }
+        });
+
+        document.getElementById('totalDebtAmount').textContent = formatFCFA(totalDebt);
+        document.getElementById('activeClientCount').textContent = activeClientCount;
+        document.getElementById('countAll').textContent = activeClientCount;
+        document.getElementById('countOverdue').textContent = countOverdue;
+        document.getElementById('countActive').textContent = countActive;
+
+        const activeClients = this.state.clients.filter(c => (c.initialAmount - c.paidAmount) > 0);
+
+        if (activeClients.length === 0) {
+          this.cardCache.clear();
+          clientListContainer.textContent = '';
+          const emptyState = document.createElement('div');
+          emptyState.style.cssText = 'text-align:center; padding:40px 20px; color:var(--text-gray);';
+          
+          const icon = document.createElement('div');
+          icon.style.cssText = 'font-size:40px; margin-bottom:10px;';
+          icon.textContent = '🎉';
+          
+          const title = document.createElement('div');
+          title.className = 'text-h2';
+          title.textContent = 'Aucun crédit à afficher';
+          
+          const text = document.createElement('p');
+          text.className = 'text-body';
+          text.style.cssText = 'font-size:13pt; margin-top:4px;';
+          text.innerHTML = 'Appuyez sur <strong>+</strong> pour enregistrer un nouveau crédit.';
+          
+          emptyState.appendChild(icon);
+          emptyState.appendChild(title);
+          emptyState.appendChild(text);
+          clientListContainer.appendChild(emptyState);
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        activeClients.forEach(c => {
+          const remaining = c.initialAmount - c.paidAmount;
+          const dueDate = new Date(c.dueDate);
+          dueDate.setHours(23, 59, 59, 999);
+          const isOverdue = dueDate < today;
+
+          let isVisible = true;
+          if (this.state.currentFilter === 'overdue' && !isOverdue) isVisible = false;
+          if (this.state.currentFilter === 'active' && isOverdue) isVisible = false;
+          if (searchValue && !c.name.toLowerCase().includes(searchValue) && !c.phone.includes(searchValue)) isVisible = false;
+
+          let card = this.cardCache.get(c.id);
+
+          if (!card) {
+            card = document.createElement('div');
+            card.className = 'client-card';
+            card.dataset.id = c.id;
+            card.innerHTML = `
+              <div class="client-header">
+                <div class="client-name">👤 <span class="c-name"></span></div>
+                <div class="client-amount c-amount"></div>
+              </div>
+              <div class="status-badge c-status"></div>
+              <div class="client-actions">
+                <button class="btn-action btn-wa" data-action="wa" data-id="${c.id}"><span>💬</span> Relancer</button>
+                <button class="btn-action btn-pay" data-action="pay" data-id="${c.id}"><span>💵</span> Encaisser</button>
+              </div>
+            `;
+            this.cardCache.set(c.id, card);
+            fragment.appendChild(card);
+          }
+
+          // Application explicite du masque dès l'initialisation
+          card.style.display = isVisible ? 'block' : 'none';
+          card.querySelector('.c-name').textContent = c.name;
+          card.querySelector('.c-amount').textContent = formatFCFA(remaining);
+
+          const badge = card.querySelector('.c-status');
+          badge.className = `status-badge ${isOverdue ? 'status-overdue' : 'status-warning'}`;
+          badge.textContent = isOverdue ? `🔴 Retard (${formatDate(c.dueDate)})` : `🟠 Échéance : ${formatDate(c.dueDate)}`;
+        });
+
+        if (fragment.children.length > 0) {
+          clientListContainer.textContent = '';
+          clientListContainer.appendChild(fragment);
+        }
+      }
+
+      setFilter(filterType, tabEl) {
+        this.state.currentFilter = filterType;
+        document.querySelectorAll('.filter-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+        tabEl.classList.add('active');
+        this.renderDashboard();
+      }
+
+      openPaymentModalFor(clientId) {
+        this.state.activeClientId = clientId;
+        this.openPaymentModal();
+      }
+
+      openPaymentModal() {
+        const client = this.clientIndex.get(this.state.activeClientId);
+        if (!client) return;
+
+        const remaining = Math.max(0, client.initialAmount - client.paidAmount);
+        document.getElementById('modalClientInfo').textContent = `Client : ${client.name} | Reste dû : ${formatFCFA(remaining)}`;
+        document.getElementById('paymentAmount').value = '';
+        document.getElementById('submitPaymentBtn').disabled = false;
+        this.calcNewBalance();
+
+        document.getElementById('paymentModal').classList.add('active');
+      }
+
+      closePaymentModal() {
+        document.getElementById('paymentModal').classList.remove('active');
+      }
+
+      calcNewBalance() {
+        const client = this.clientIndex.get(this.state.activeClientId);
+        if (!client) return;
+
+        const remaining = Math.max(0, client.initialAmount - client.paidAmount);
+        const inputAmount = parseFloat(document.getElementById('paymentAmount').value) || 0;
+        const newBalance = Math.max(0, remaining - inputAmount);
+
+        document.getElementById('modalNewBalance').textContent = `📊 Nouveau solde calculé : ${formatFCFA(newBalance)}`;
+      }
+
+      submitPayment() {
+        const btn = document.getElementById('submitPaymentBtn');
+        btn.disabled = true;
+
+        const client = this.clientIndex.get(this.state.activeClientId);
+        if (!client) { btn.disabled = false; return; }
+
+        const remaining = client.initialAmount - client.paidAmount;
+        const amount = parseFloat(document.getElementById('paymentAmount').value);
+        const method = document.getElementById('paymentMethod').value;
+
+        if (isNaN(amount) || amount <= 0) {
+          alert("Veuillez entrer un montant valide.");
+          btn.disabled = false;
+          return;
+        }
+
+        if (amount > remaining) {
+          alert(`Le montant encaissé (${formatFCFA(amount)}) dépasse le solde restant dû (${formatFCFA(remaining)}).`);
+          btn.disabled = false;
+          return;
+        }
+
+        client.paidAmount += amount;
+        client.history.unshift({ id: 'op_' + Date.now(), type: 'payment', amount: amount, date: new Date().toISOString(), note: `Acompte (${method})` });
+
+        triggerHaptic();
+        this.closePaymentModal();
+        this.showToast("💵 Paiement enregistré !");
+
+        if (this.state.activeClientId) {
+          this.openClientDetail(this.state.activeClientId);
+        } else {
+          this.renderDashboard();
+        }
+        btn.disabled = false;
+      }
+
+      showProModal() { 
+        document.getElementById('proKeyInput').value = '';
+        document.getElementById('activateProBtn').disabled = false;
+        document.getElementById('proModal').classList.add('active'); 
+      }
+      closeProModal() { document.getElementById('proModal').classList.remove('active'); }
+
+      async activateProKey() {
+        const btn = document.getElementById('activateProBtn');
+        btn.disabled = true;
+
+        const inputKey = document.getElementById('proKeyInput').value.trim();
+        
+        try {
+          const encoder = new TextEncoder();
+          const data = encoder.encode(inputKey);
+          const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+          const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+          if (hashHex === "5b6d214a1a2b22b13c7a363d6e530fa0194e9f7a93540d9b4b0e8c8a1e2f3d4a") {
+            this.state.isPro = true;
+            triggerHaptic();
+            this.updateProUI();
+            this.closeProModal();
+            this.showToast("🎉 Version PRO activée à vie !");
+          } else {
+            alert("Clé d'activation invalide.");
+          }
+        } catch (e) {
+          alert("Erreur de vérification.");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      updateProUI() {
+        document.getElementById('proBadge').style.display = this.state.isPro ? 'inline-block' : 'none';
+      }
+
+      exportToWhatsApp() {
+        try {
+          const compressedState = DataCompactor.compress(this.state);
+          const encodedData = utf8ToB64(JSON.stringify(compressedState));
+          const backupMessage = `--- SAUVEGARDE CASHFLOW DEBT ---\nNe pas modifier ce code :\n\n${encodedData}`;
+          window.open(`https://wa.me/?text=${encodeURIComponent(backupMessage)}`, '_blank');
+        } catch (e) {
+          alert("Erreur lors de la génération de la sauvegarde.");
+        }
+      }
+
+      importFromBackup() {
+        const inputVal = document.getElementById('restoreInput').value.trim();
+        if (!inputVal) return alert("Veuillez coller un code valide.");
+
+        try {
+          const cleanCode = inputVal.replace(/---.*---/g, '').trim();
+          const parsed = JSON.parse(b64ToUtf8(cleanCode));
+          const restoredState = parsed.c ? DataCompactor.decompress(parsed) : parsed;
+
+          if (restoredState && Array.isArray(restoredState.clients)) {
+            Object.assign(this.state, restoredState);
+            this.cardCache.clear();
+            this.reindexClients();
+            this.updateProUI();
+            triggerHaptic();
+            this.showToast("✅ Restauration réussie !");
+            this.navigate('dashboard');
+          } else {
+            throw new Error("Format invalide");
+          }
+        } catch (e) {
+          alert("Échec de la restauration : Code corrompu.");
+        }
+      }
+
+      showToast(message) {
+        const toastEl = document.getElementById('toast');
+        toastEl.textContent = message;
+        toastEl.style.display = 'block';
+        setTimeout(() => { toastEl.style.display = 'none'; }, 3000);
+      }
+
+      bindEvents() {
+        document.addEventListener('DOMContentLoaded', () => {
+          this.renderDashboard();
+          this.updateProUI();
+
+          const clientListContainer = document.getElementById('clientList');
+          if (clientListContainer) {
+            clientListContainer.addEventListener('click', (e) => {
+              const actionBtn = e.target.closest('.btn-action');
+              const card = e.target.closest('.client-card');
+
+              if (actionBtn) {
+                e.stopPropagation();
+                const action = actionBtn.dataset.action;
+                const id = actionBtn.dataset.id;
+                if (action === 'wa') this.quickWhatsApp(id);
+                if (action === 'pay') this.openPaymentModalFor(id);
+                return;
+              }
+
+              if (card) {
+                this.openClientDetail(card.dataset.id);
+              }
+            });
+          }
+        });
+      }
+    }
+
+    const app = new CashFlowApp();
+  </script>
+</body>
+</html>
