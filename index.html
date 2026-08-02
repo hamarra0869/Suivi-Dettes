@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CashFlow Debt — Recouvrement Crédits TPE</title>
   
   <meta name="theme-color" content="#0F5132">
@@ -338,21 +338,37 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite">Action effectuée</div>
 
-  <!-- JAVASCRIPT ENGINE DÉFINITIF & PUR -->
+  <!-- JAVASCRIPT ENGINE STABLE & SÉCURISÉ -->
   <script>
     const STORE_KEY = 'cfd_v2';
     const MAX_FREE_CLIENTS = 5;
 
-    // Formateur monétaire global unique
+    // Formateur monétaire global
     const currencyFormatter = new Intl.NumberFormat('fr-FR');
     const formatFCFA = (amount) => currencyFormatter.format(amount) + ' FCFA';
 
-    // Utilitaires Purs
-    const utf8ToB64 = (str) => btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (m, p1) => String.fromCharCode('0x' + p1)));
-    const b64ToUtf8 = (str) => decodeURIComponent(Array.prototype.map.call(atob(str), c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    // Utilitaires de conversion UTF-8 / Base64 fiables
+    const utf8ToB64 = (str) => {
+      const bytes = new TextEncoder().encode(str);
+      let binString = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binString += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binString);
+    };
+
+    const b64ToUtf8 = (str) => {
+      const binString = atob(str);
+      const bytes = new Uint8Array(binString.length);
+      for (let i = 0; i < binString.length; i++) {
+        bytes[i] = binString.charCodeAt(i);
+      }
+      return new TextDecoder().decode(bytes);
+    };
+
     const formatDate = (isoStr) => isoStr ? new Date(isoStr).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
     
-    // Déclencheur Haptique Subtil
+    // Déclencheur Haptique sécurisé
     const triggerHaptic = () => { if ('vibrate' in navigator) navigator.vibrate(15); };
 
     class DataCompactor {
@@ -398,12 +414,9 @@
           }
         });
 
-        this.cardCache = new Map();
         this.clientIndex = new Map();
         this.reindexClients();
-
         this.debouncedRender = this.debounce(() => this.renderDashboard(), 100);
-        this.bindEvents();
       }
 
       reindexClients() {
@@ -529,7 +542,6 @@
         document.getElementById('detailRemaining').textContent = formatFCFA(remaining);
         document.getElementById('detailDueDate').textContent = `Échéance : ${formatDate(client.dueDate)}`;
 
-        // Construction du DOM pur et sécurisé (Sans innerHTML)
         const historyList = document.getElementById('detailHistory');
         historyList.textContent = '';
 
@@ -539,7 +551,6 @@
           item.className = 'history-item';
 
           const leftCol = document.createElement('div');
-          
           const title = document.createElement('strong');
           title.textContent = h.type === 'credit' ? '📦 Crédit' : '💵 Acompte';
           
@@ -547,7 +558,6 @@
           noteSpan.textContent = ` (${h.note || 'Règlement'})`;
           
           const dateBreak = document.createElement('br');
-          
           const dateSmall = document.createElement('small');
           dateSmall.className = 'text-muted';
           dateSmall.textContent = formatDate(h.date);
@@ -616,7 +626,6 @@
       deleteCurrentClient() {
         if (confirm("Voulez-vous vraiment supprimer ce client et l'intégralité de son historique ?")) {
           this.state.clients = this.state.clients.filter(c => c.id !== this.state.activeClientId);
-          this.cardCache.delete(this.state.activeClientId);
           this.reindexClients();
           triggerHaptic();
           this.showToast("🗑️ Client supprimé");
@@ -652,9 +661,9 @@
 
         const activeClients = this.state.clients.filter(c => (c.initialAmount - c.paidAmount) > 0);
 
+        clientListContainer.textContent = '';
+
         if (activeClients.length === 0) {
-          this.cardCache.clear();
-          clientListContainer.textContent = '';
           const emptyState = document.createElement('div');
           emptyState.style.cssText = 'text-align:center; padding:40px 20px; color:var(--text-gray);';
           
@@ -691,41 +700,56 @@
           if (this.state.currentFilter === 'active' && isOverdue) isVisible = false;
           if (searchValue && !c.name.toLowerCase().includes(searchValue) && !c.phone.includes(searchValue)) isVisible = false;
 
-          let card = this.cardCache.get(c.id);
+          if (!isVisible) return;
 
-          if (!card) {
-            card = document.createElement('div');
-            card.className = 'client-card';
-            card.dataset.id = c.id;
-            card.innerHTML = `
-              <div class="client-header">
-                <div class="client-name">👤 <span class="c-name"></span></div>
-                <div class="client-amount c-amount"></div>
-              </div>
-              <div class="status-badge c-status"></div>
-              <div class="client-actions">
-                <button class="btn-action btn-wa" data-action="wa" data-id="${c.id}"><span>💬</span> Relancer</button>
-                <button class="btn-action btn-pay" data-action="pay" data-id="${c.id}"><span>💵</span> Encaisser</button>
-              </div>
-            `;
-            this.cardCache.set(c.id, card);
-            fragment.appendChild(card);
-          }
+          const card = document.createElement('div');
+          card.className = 'client-card';
+          card.dataset.id = c.id;
+          
+          const header = document.createElement('div');
+          header.className = 'client-header';
+          
+          const nameEl = document.createElement('div');
+          nameEl.className = 'client-name';
+          nameEl.textContent = `👤 ${c.name}`;
 
-          // Application explicite du masque dès l'initialisation
-          card.style.display = isVisible ? 'block' : 'none';
-          card.querySelector('.c-name').textContent = c.name;
-          card.querySelector('.c-amount').textContent = formatFCFA(remaining);
+          const amountEl = document.createElement('div');
+          amountEl.className = 'client-amount';
+          amountEl.textContent = formatFCFA(remaining);
 
-          const badge = card.querySelector('.c-status');
+          header.appendChild(nameEl);
+          header.appendChild(amountEl);
+
+          const badge = document.createElement('div');
           badge.className = `status-badge ${isOverdue ? 'status-overdue' : 'status-warning'}`;
           badge.textContent = isOverdue ? `🔴 Retard (${formatDate(c.dueDate)})` : `🟠 Échéance : ${formatDate(c.dueDate)}`;
+
+          const actions = document.createElement('div');
+          actions.className = 'client-actions';
+
+          const btnWa = document.createElement('button');
+          btnWa.className = 'btn-action btn-wa';
+          btnWa.dataset.action = 'wa';
+          btnWa.dataset.id = c.id;
+          btnWa.innerHTML = '<span>💬</span> Relancer';
+
+          const btnPay = document.createElement('button');
+          btnPay.className = 'btn-action btn-pay';
+          btnPay.dataset.action = 'pay';
+          btnPay.dataset.id = c.id;
+          btnPay.innerHTML = '<span>💵</span> Encaisser';
+
+          actions.appendChild(btnWa);
+          actions.appendChild(btnPay);
+
+          card.appendChild(header);
+          card.appendChild(badge);
+          card.appendChild(actions);
+
+          fragment.appendChild(card);
         });
 
-        if (fragment.children.length > 0) {
-          clientListContainer.textContent = '';
-          clientListContainer.appendChild(fragment);
-        }
+        clientListContainer.appendChild(fragment);
       }
 
       setFilter(filterType, tabEl) {
@@ -811,6 +835,7 @@
         document.getElementById('activateProBtn').disabled = false;
         document.getElementById('proModal').classList.add('active'); 
       }
+      
       closeProModal() { document.getElementById('proModal').classList.remove('active'); }
 
       async activateProKey() {
@@ -867,7 +892,6 @@
 
           if (restoredState && Array.isArray(restoredState.clients)) {
             Object.assign(this.state, restoredState);
-            this.cardCache.clear();
             this.reindexClients();
             this.updateProUI();
             triggerHaptic();
@@ -889,35 +913,37 @@
       }
 
       bindEvents() {
-        document.addEventListener('DOMContentLoaded', () => {
-          this.renderDashboard();
-          this.updateProUI();
+        const clientListContainer = document.getElementById('clientList');
+        if (clientListContainer) {
+          clientListContainer.addEventListener('click', (e) => {
+            const actionBtn = e.target.closest('.btn-action');
+            const card = e.target.closest('.client-card');
 
-          const clientListContainer = document.getElementById('clientList');
-          if (clientListContainer) {
-            clientListContainer.addEventListener('click', (e) => {
-              const actionBtn = e.target.closest('.btn-action');
-              const card = e.target.closest('.client-card');
+            if (actionBtn) {
+              e.stopPropagation();
+              const action = actionBtn.dataset.action;
+              const id = actionBtn.dataset.id;
+              if (action === 'wa') this.quickWhatsApp(id);
+              if (action === 'pay') this.openPaymentModalFor(id);
+              return;
+            }
 
-              if (actionBtn) {
-                e.stopPropagation();
-                const action = actionBtn.dataset.action;
-                const id = actionBtn.dataset.id;
-                if (action === 'wa') this.quickWhatsApp(id);
-                if (action === 'pay') this.openPaymentModalFor(id);
-                return;
-              }
-
-              if (card) {
-                this.openClientDetail(card.dataset.id);
-              }
-            });
-          }
-        });
+            if (card) {
+              this.openClientDetail(card.dataset.id);
+            }
+          });
+        }
       }
     }
 
-    const app = new CashFlowApp();
+    // Instanciation au chargement du DOM uniquement
+    let app;
+    document.addEventListener('DOMContentLoaded', () => {
+      app = new CashFlowApp();
+      app.bindEvents();
+      app.renderDashboard();
+      app.updateProUI();
+    });
   </script>
 </body>
 </html>
