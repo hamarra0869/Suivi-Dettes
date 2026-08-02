@@ -338,7 +338,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite">Action effectuée</div>
 
-  <!-- JAVASCRIPT ENGINE STABLE & SÉCURISÉ -->
+  <!-- JAVASCRIPT ENGINE ROBUSTE & PERSISTANT -->
   <script>
     const STORE_KEY = 'cfd_v2';
     const MAX_FREE_CLIENTS = 5;
@@ -374,11 +374,11 @@
     class DataCompactor {
       static compress(state) {
         return {
-          v: state.version,
+          v: state.version || '1.0',
           p: state.isPro ? 1 : 0,
-          c: state.clients.map(c => ({
+          c: (state.clients || []).map(c => ({
             i: c.id, n: c.name, p: c.phone, ia: c.initialAmount, pa: c.paidAmount, dd: c.dueDate, ca: c.createdAt,
-            h: c.history.map(h => ({ i: h.id, t: h.type === 'credit' ? 1 : 2, a: h.amount, d: h.date, nt: h.note }))
+            h: (c.history || []).map(h => ({ i: h.id, t: h.type === 'credit' ? 1 : 2, a: h.amount, d: h.date, nt: h.note }))
           }))
         };
       }
@@ -401,22 +401,19 @@
 
     class CashFlowApp {
       constructor() {
-        const rawState = this.loadState() || {
+        this.state = this.loadState() || {
           version: '1.0', isPro: false, currentFilter: 'all', activeClientId: null, selectedTone: 'polite', clients: []
         };
-
-        this.saveScheduled = false;
-        this.state = new Proxy(rawState, {
-          set: (target, prop, value) => {
-            target[prop] = value;
-            this.scheduleSave();
-            return true;
-          }
-        });
 
         this.clientIndex = new Map();
         this.reindexClients();
         this.debouncedRender = this.debounce(() => this.renderDashboard(), 100);
+
+        // Sauvegarde de secours automatique à la fermeture/rafraîchissement
+        window.addEventListener('beforeunload', () => this.saveState());
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') this.saveState();
+        });
       }
 
       reindexClients() {
@@ -426,32 +423,23 @@
 
       loadState() {
         try {
-          const oldData = localStorage.getItem('cashflow_debt_v1');
-          if (oldData) {
-            const parsedOld = JSON.parse(oldData);
-            localStorage.removeItem('cashflow_debt_v1');
-            return parsedOld;
-          }
           const rawData = localStorage.getItem(STORE_KEY);
-          return rawData ? DataCompactor.decompress(JSON.parse(rawData)) : null;
+          if (!rawData) return null;
+          const parsed = JSON.parse(rawData);
+          return DataCompactor.decompress(parsed);
         } catch (e) {
+          console.error("Erreur de chargement LocalStorage:", e);
           return null;
         }
       }
 
-      scheduleSave() {
-        if (this.saveScheduled) return;
-        this.saveScheduled = true;
-        const schedule = window.requestIdleCallback || ((cb) => setTimeout(cb, 100));
-        schedule(() => {
-          try {
-            const compressed = DataCompactor.compress(this.state);
-            localStorage.setItem(STORE_KEY, JSON.stringify(compressed));
-          } catch (e) {
-            this.showToast("⚠️ Mémoire pleine.");
-          }
-          this.saveScheduled = false;
-        });
+      saveState() {
+        try {
+          const compressed = DataCompactor.compress(this.state);
+          localStorage.setItem(STORE_KEY, JSON.stringify(compressed));
+        } catch (e) {
+          this.showToast("⚠️ Erreur de sauvegarde mémoire.");
+        }
       }
 
       debounce(func, wait) {
@@ -524,6 +512,8 @@
 
         this.state.clients.unshift(newClient);
         this.reindexClients();
+        this.saveState(); // Sauvegarde synchrone immédiate
+
         triggerHaptic();
         this.showToast("✅ Crédit enregistré avec succès");
         this.navigate('dashboard');
@@ -627,6 +617,8 @@
         if (confirm("Voulez-vous vraiment supprimer ce client et l'intégralité de son historique ?")) {
           this.state.clients = this.state.clients.filter(c => c.id !== this.state.activeClientId);
           this.reindexClients();
+          this.saveState(); // Sauvegarde synchrone immédiate
+
           triggerHaptic();
           this.showToast("🗑️ Client supprimé");
           this.navigate('dashboard');
@@ -818,6 +810,8 @@
         client.paidAmount += amount;
         client.history.unshift({ id: 'op_' + Date.now(), type: 'payment', amount: amount, date: new Date().toISOString(), note: `Acompte (${method})` });
 
+        this.saveState(); // Sauvegarde synchrone immédiate
+
         triggerHaptic();
         this.closePaymentModal();
         this.showToast("💵 Paiement enregistré !");
@@ -852,6 +846,7 @@
 
           if (hashHex === "5b6d214a1a2b22b13c7a363d6e530fa0194e9f7a93540d9b4b0e8c8a1e2f3d4a") {
             this.state.isPro = true;
+            this.saveState();
             triggerHaptic();
             this.updateProUI();
             this.closeProModal();
@@ -891,8 +886,9 @@
           const restoredState = parsed.c ? DataCompactor.decompress(parsed) : parsed;
 
           if (restoredState && Array.isArray(restoredState.clients)) {
-            Object.assign(this.state, restoredState);
+            this.state = restoredState;
             this.reindexClients();
+            this.saveState();
             this.updateProUI();
             triggerHaptic();
             this.showToast("✅ Restauration réussie !");
