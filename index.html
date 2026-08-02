@@ -58,14 +58,29 @@
           <p class="text-[10px] text-slate-400 font-medium">Par <span class="text-brand-500 font-semibold">Valeurs d'Ivoires</span></p>
         </div>
       </div>
-      <button onclick="openBackupModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2.5 py-1.5 rounded-lg border border-slate-600 flex items-center gap-1">
-        💾 Secours
-      </button>
+      <div class="flex gap-1.5">
+        <button onclick="openHelpModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">
+          ❓ Aide
+        </button>
+        <button onclick="openBackupModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-600">
+          💾 Secours
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- Conteneur Application -->
-  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+  <main class="max-w-md mx-auto px-4 pt-3 space-y-3">
+
+    <!-- BANNIÈRE EXPLICATIVE ACCUEIL (Problème de clarté résolu) -->
+    <section id="welcomeBanner" class="bg-slate-800/90 border border-brand-500/30 p-3 rounded-xl flex items-start gap-2.5 relative">
+      <div class="text-xl">💡</div>
+      <div class="text-xs space-y-0.5 pr-4">
+        <h2 class="font-bold text-brand-400">À quoi sert DEKROU CASH ?</h2>
+        <p class="text-slate-300 leading-tight">Carnet de dettes 100% hors-ligne. Enregistrez vos crédits clients et relancez-les directement sur WhatsApp en 1 clic.</p>
+      </div>
+      <button onclick="hideWelcomeBanner()" class="absolute top-2 right-2 text-slate-500 hover:text-white font-bold text-sm">&times;</button>
+    </section>
 
     <!-- KPI / Résumé Global -->
     <section class="bg-gradient-to-br from-slate-800 to-slate-800/80 p-4 rounded-2xl border border-slate-700/60 shadow-lg relative overflow-hidden">
@@ -176,7 +191,7 @@
     </div>
   </div>
 
-  <!-- Modal 3 : Fiche Client & Action -->
+  <!-- Modal 3 : Fiche Client, Relance & Export Relevé -->
   <div id="modalClientDetail" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-700 pb-2">
@@ -208,9 +223,14 @@
         </div>
       </div>
 
-      <!-- Historique des Paiements -->
+      <!-- Historique des Paiements + Export Relevé -->
       <div>
-        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Historique des Opérations</h4>
+        <div class="flex justify-between items-center mb-2">
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Historique des Opérations</h4>
+          <button onclick="exportClientStatementWhatsApp()" class="text-[10px] bg-brand-500/20 text-brand-400 border border-brand-500/40 px-2 py-0.5 rounded font-semibold">
+            📄 Relevé WhatsApp
+          </button>
+        </div>
         <div id="detailHistory" class="space-y-1.5 max-h-40 overflow-y-auto text-xs">
           <!-- Historique -->
         </div>
@@ -223,21 +243,25 @@
     </div>
   </div>
 
-  <!-- Modal 4 : Secours -->
+  <!-- Modal 4 : Secours & Export CSV/JSON -->
   <div id="modalBackup" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-slate-700 p-5 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-        <h3 class="font-bold text-lg text-white">Sauvegarde & Secours</h3>
+        <h3 class="font-bold text-lg text-white">Sauvegarde & Export</h3>
         <button onclick="closeModal('modalBackup')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
       </div>
       
       <p class="text-xs text-slate-300 leading-relaxed">
-        Données sauvegardées en sécurité sur ce téléphone. Générez un fichier de sauvegarde régulièrement pour ne rien perdre.
+        Données sauvegardées en sécurité sur ce téléphone. Exportez la liste de vos créances ou téléchargez une sauvegarde régulièrement.
       </p>
 
       <div class="space-y-2 pt-2">
+        <button onclick="exportDataCSV()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-lg text-xs flex items-center justify-center gap-2">
+          📊 Exporter la liste des Dettes (Excel / CSV)
+        </button>
+        
         <button onclick="exportDataJSON()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 rounded-lg text-xs flex items-center justify-center gap-2">
-          📥 Télécharger la Sauvegarde (.JSON)
+          📥 Sauvegarde Complète de l'App (.JSON)
         </button>
         
         <label class="block w-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-semibold py-2.5 rounded-lg text-xs text-center cursor-pointer">
@@ -248,7 +272,29 @@
     </div>
   </div>
 
-  <!-- Modal 5 : Clé PRO -->
+  <!-- Modal 5 : Aide & Explication -->
+  <div id="modalHelp" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-slate-700 p-5 space-y-4 relative shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+        <h3 class="font-bold text-base text-white">💡 À quoi sert DEKROU CASH ?</h3>
+        <button onclick="closeModal('modalHelp')" class="text-slate-400 hover:text-white font-bold text-xl">&times;</button>
+      </div>
+      
+      <div class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+        <p><strong>DEKROU CASH</strong> remplace votre carnet de crédits en papier :</p>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Ajoutez un crédit :</strong> Notez le nom du client, le montant et les articles vendus.</li>
+          <li><strong>Encaissez un acompte :</strong> Enregistrez chaque règlement (Wave, Cash, Mobile Money).</li>
+          <li><strong>Relancez sur WhatsApp :</strong> Envoyez un rappel clair au client en 1 seul clic sans palabre.</li>
+          <li><strong>100% Hors-Ligne :</strong> Fonctionne même sans connexion internet sur votre téléphone.</li>
+        </ul>
+      </div>
+
+      <button onclick="closeModal('modalHelp')" class="w-full bg-brand-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">J'ai compris !</button>
+    </div>
+  </div>
+
+  <!-- Modal 6 : Clé PRO -->
   <div id="modalPro" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-slate-800 w-full max-w-md rounded-2xl border border-brand-500/40 p-5 space-y-4 relative shadow-2xl">
       <div class="text-center space-y-1">
@@ -294,6 +340,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       initDatabase();
       checkProStatus();
+      checkWelcomeBannerState();
     });
 
     function initDatabase() {
@@ -308,6 +355,19 @@
       localStorage.setItem("vdi_dekrou_clients", JSON.stringify(clients));
       renderClients();
     }
+
+    function checkWelcomeBannerState() {
+      if (localStorage.getItem("vdi_hide_banner") === "true") {
+        document.getElementById("welcomeBanner").classList.add("hidden");
+      }
+    }
+
+    function hideWelcomeBanner() {
+      document.getElementById("welcomeBanner").classList.add("hidden");
+      localStorage.setItem("vdi_hide_banner", "true");
+    }
+
+    function openHelpModal() { openModal("modalHelp"); }
 
     function getDeviceId() {
       let devId = localStorage.getItem("vdi_dekrou_devid");
@@ -349,12 +409,10 @@
       openModal("modalPro");
     }
 
-    // Utilisation du lien natif WhatsApp direct sans page web intermédiaire
     function contactWhatsAppForKey() {
       const devId = getDeviceId();
       const msg = encodeURIComponent(`Bonjour Valeurs d'Ivoires, je souhaite obtenir ma clé d'activation pour DEKROU CASH PRO (ID Appareil : ${devId})`);
       
-      // Essayer d'ouvrir l'application native d'abord, basculer sur https si échec
       const nativeUrl = `whatsapp://send?phone=${WHATSAPP_CONTACT}&text=${msg}`;
       const webUrl = `https://wa.me/${WHATSAPP_CONTACT}?text=${msg}`;
 
@@ -537,13 +595,13 @@
       document.getElementById("detailClientBalance").textContent = getClientBalance(c).toLocaleString('fr-FR') + " FCFA";
 
       const histEl = document.getElementById("detailHistory");
-      histEl.innerHTML = `<div class="p-1 text-slate-400">Création crédit : +${c.initialAmount.toLocaleString('fr-FR')} FCFA (${new Date(c.createdAt).toLocaleDateString()})</div>`;
+      histEl.innerHTML = `<div class="p-1 text-slate-400">Crédit Initial : +${c.initialAmount.toLocaleString('fr-FR')} FCFA (${new Date(c.createdAt).toLocaleDateString('fr-FR')})</div>`;
       
       (c.payments || []).forEach(p => {
         histEl.innerHTML += `
           <div class="flex justify-between text-emerald-400 bg-slate-900/60 p-1.5 rounded">
             <span>Acompte (${p.method})</span>
-            <span>-${p.amount.toLocaleString('fr-FR')} FCFA (${new Date(p.date).toLocaleDateString()})</span>
+            <span>-${p.amount.toLocaleString('fr-FR')} FCFA (${new Date(p.date).toLocaleDateString('fr-FR')})</span>
           </div>
         `;
       });
@@ -551,7 +609,6 @@
       openModal("modalClientDetail");
     }
 
-    // Utilisation du lien natif WhatsApp direct pour la relance client
     function sendWhatsAppRelance(ton) {
       const c = clients.find(x => x.id === selectedClientId);
       if (!c) return;
@@ -573,6 +630,62 @@
 
       window.location.href = nativeUrl;
       setTimeout(() => { window.location.href = webUrl; }, 500);
+    }
+
+    // EXPORTATION DU RELEVÉ CLIENT INDIVIDUEL SUR WHATSAPP
+    function exportClientStatementWhatsApp() {
+      const c = clients.find(x => x.id === selectedClientId);
+      if (!c) return;
+
+      const balance = getClientBalance(c).toLocaleString('fr-FR');
+      let statement = `📄 *RELEVÉ DE COMPTE CLIENT — DEKROU CASH*\n`;
+      statement += `👤 Client : ${c.name}\n`;
+      statement += `📞 Tel : ${c.phone}\n`;
+      statement += `----------------------------------\n`;
+      statement += `➕ Crédit Initial : ${c.initialAmount.toLocaleString('fr-FR')} FCFA (${new Date(c.createdAt).toLocaleDateString('fr-FR')})\n`;
+      if (c.notes) statement += `📝 Articles : ${c.notes}\n`;
+      
+      statement += `\n💵 *HISTORIQUE DES RÈGLEMENTS :*\n`;
+      if (c.payments && c.payments.length > 0) {
+        c.payments.forEach(p => {
+          statement += `  - ${new Date(p.date).toLocaleDateString('fr-FR')} : -${p.amount.toLocaleString('fr-FR')} FCFA (${p.method})\n`;
+        });
+      } else {
+        statement += `  (Aucun acompte versé pour le moment)\n`;
+      }
+
+      statement += `----------------------------------\n`;
+      statement += `👉 *RESTE À PAYER : ${balance} FCFA*\n`;
+      statement += `🔒 *DEKROU CASH — Valeurs d'Ivoires*`;
+
+      const cleanPhone = c.phone.replace(/[^0-9]/g, '');
+      const nativeUrl = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(statement)}`;
+      const webUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(statement)}`;
+
+      window.location.href = nativeUrl;
+      setTimeout(() => { window.location.href = webUrl; }, 500);
+    }
+
+    // EXPORTATION EXCEL / CSV DE TOUS LES CLIENTS
+    function exportDataCSV() {
+      if (clients.length === 0) { alert("Aucun client à exporter."); return; }
+
+      let csvContent = "data:text/csv;charset=utf-8,Nom Client,Telephone,Credit Initial,Reste a Payer,Notes,Date Creation\n";
+      
+      clients.forEach(c => {
+        const balance = getClientBalance(c);
+        const nameClean = (c.name || "").replace(/,/g, ' ');
+        const notesClean = (c.notes || "").replace(/,/g, ' ');
+        csvContent += `"${nameClean}","${c.phone}",${c.initialAmount},${balance},"${notesClean}","${new Date(c.createdAt).toLocaleDateString('fr-FR')}"\n`;
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `DEKROU_CASH_Mouvements_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     }
 
     function deleteCurrentClient() {
