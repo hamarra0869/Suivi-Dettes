@@ -74,7 +74,7 @@
       <div id="totalDebt" class="text-3xl font-black text-emerald-400 my-1">0 FCFA</div>
       <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-700/50">
         <span id="clientCount">0 client(s) à dekrou</span>
-        <span id="proBadgeStatus" class="bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded-full">Version Gratuite</span>
+        <span id="proBadgeStatus" class="bg-slate-700 text-slate-300 text-[10px] px-2 py-0.5 rounded-full cursor-pointer" onclick="openProModalDirectly()">Version Gratuite</span>
       </div>
     </section>
 
@@ -270,7 +270,7 @@
         <div class="pt-2">
           <label class="block text-xs text-slate-400 mb-1">Entrez votre Clé d'Activation :</label>
           <div class="flex gap-2">
-            <input type="text" id="activationKeyInput" placeholder="Ex: DKC-88219" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono">
+            <input type="text" id="activationKeyInput" placeholder="Ex: DKC-8392-8821" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase">
             <button onclick="activateProVersion()" class="bg-brand-500 text-slate-950 font-bold px-4 rounded-lg text-xs">Activer</button>
           </div>
         </div>
@@ -283,7 +283,9 @@
   <!-- SCRIPT LOGIQUE JS -->
   <script>
     const FREE_LIMIT = 5;
-    const WHATSAPP_CONTACT = "2250000000000"; // Mettre le numéro Valeurs d'Ivoires ici
+    const WHATSAPP_CONTACT = "2250506509722"; // Ton numéro exact Valeurs d'Ivoires
+    const SECRET_KEY = "VALEURS_IVOIRES_2026";
+    
     let clients = [];
     let currentFilter = 'all';
     let selectedClientId = null;
@@ -316,6 +318,23 @@
       return devId;
     }
 
+    function generateLicenseKey(deviceId) {
+      let hash = 0;
+      const combined = deviceId.trim().toUpperCase() + SECRET_KEY;
+      
+      for (let i = 0; i < combined.length; i++) {
+        const char = combined.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash |= 0;
+      }
+      
+      const positiveHash = Math.abs(hash).toString();
+      const prefix = deviceId.trim().toUpperCase().split('-')[1] || "0000";
+      const suffix = positiveHash.substring(0, 4);
+      
+      return `DKC-${prefix}-${suffix}`;
+    }
+
     function checkProStatus() {
       isProActive = localStorage.getItem("vdi_dekrou_pro") === "true";
       const badge = document.getElementById("proBadgeStatus");
@@ -325,22 +344,37 @@
       }
     }
 
+    function openProModalDirectly() {
+      document.getElementById("deviceIdDisplay").textContent = getDeviceId();
+      openModal("modalPro");
+    }
+
+    // Utilisation du lien natif WhatsApp direct sans page web intermédiaire
     function contactWhatsAppForKey() {
       const devId = getDeviceId();
       const msg = encodeURIComponent(`Bonjour Valeurs d'Ivoires, je souhaite obtenir ma clé d'activation pour DEKROU CASH PRO (ID Appareil : ${devId})`);
-      window.open(`https://wa.me/${WHATSAPP_CONTACT}?text=${msg}`, '_blank');
+      
+      // Essayer d'ouvrir l'application native d'abord, basculer sur https si échec
+      const nativeUrl = `whatsapp://send?phone=${WHATSAPP_CONTACT}&text=${msg}`;
+      const webUrl = `https://wa.me/${WHATSAPP_CONTACT}?text=${msg}`;
+
+      window.location.href = nativeUrl;
+      setTimeout(() => { window.location.href = webUrl; }, 500);
     }
 
     function activateProVersion() {
-      const inputKey = document.getElementById("activationKeyInput").value.trim();
-      if (inputKey.length >= 5) {
+      const inputKey = document.getElementById("activationKeyInput").value.trim().toUpperCase();
+      const devId = getDeviceId();
+      const expectedKey = generateLicenseKey(devId);
+
+      if (inputKey === expectedKey) {
         localStorage.setItem("vdi_dekrou_pro", "true");
         isProActive = true;
         checkProStatus();
         closeModal("modalPro");
-        alert("🎉 DEKROU CASH PRO est maintenant activé à vie !");
+        alert("🎉 DEKROU CASH PRO est maintenant activé à vie sur cet appareil !");
       } else {
-        alert("❌ Clé d'activation incorrecte.");
+        alert("❌ Clé d'activation invalide pour cet appareil. Vérifiez la saisie ou contactez Valeurs d'Ivoires.");
       }
     }
 
@@ -406,8 +440,7 @@
 
     function openNewDebtModal() {
       if (!isProActive && clients.length >= FREE_LIMIT) {
-        document.getElementById("deviceIdDisplay").textContent = getDeviceId();
-        openModal("modalPro");
+        openProModalDirectly();
         return;
       }
       document.getElementById("modalDebtTitle").textContent = "Nouveau Crédit Client";
@@ -438,7 +471,6 @@
       const editId = document.getElementById("editClientId").value;
 
       if (editId) {
-        // Mode Modification
         const c = clients.find(x => x.id === editId);
         if (c) {
           c.name = document.getElementById("clientName").value.trim();
@@ -448,7 +480,6 @@
           c.notes = document.getElementById("debtNotes").value.trim();
         }
       } else {
-        // Mode Création
         const newClient = {
           id: "DKC-" + Date.now(),
           name: document.getElementById("clientName").value.trim(),
@@ -520,6 +551,7 @@
       openModal("modalClientDetail");
     }
 
+    // Utilisation du lien natif WhatsApp direct pour la relance client
     function sendWhatsAppRelance(ton) {
       const c = clients.find(x => x.id === selectedClientId);
       if (!c) return;
@@ -536,7 +568,11 @@
       }
 
       const cleanPhone = c.phone.replace(/[^0-9]/g, '');
-      window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+      const nativeUrl = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+      const webUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+
+      window.location.href = nativeUrl;
+      setTimeout(() => { window.location.href = webUrl; }, 500);
     }
 
     function deleteCurrentClient() {
