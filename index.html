@@ -316,7 +316,7 @@
         <div class="pt-2">
           <label class="block text-xs text-slate-400 mb-1">Entrez votre Clé d'Activation :</label>
           <div class="flex gap-2">
-            <input type="text" id="activationKeyInput" placeholder="Ex: DKC-8392-8821" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase">
+            <input type="text" id="activationKeyInput" placeholder="Collez votre clé PRO-…" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono">
             <button onclick="activateProVersion()" class="bg-brand-500 text-slate-950 font-bold px-4 rounded-lg text-xs">Activer</button>
           </div>
         </div>
@@ -330,7 +330,10 @@
   <script>
     const FREE_LIMIT = 5;
     const WHATSAPP_CONTACT = "2250506509722"; // Ton numéro exact Valeurs d'Ivoires
-    const SECRET_KEY = "VALEURS_IVOIRES_2026";
+    // Clé publique ECDSA P-256 : sert uniquement à VÉRIFIER une clé, jamais à en fabriquer.
+    const LICENCE_PUBLIC_KEY = {"kty":"EC","crv":"P-256","x":"yy4UBA8ZqSWp1Kvx5SZ9PMlH3UuMnzs7lfC4yWAFuaQ","y":"z2ypJ8r4ZIZGTr1n5KCbpFhLsm3P8lnHQRkQLp72JmY"};
+    const LICENCE_PREFIX = "DEKROU-CASH-PRO|";
+    const LICENCE_STORAGE = "vdi_dekrou_licence";
     
     let clients = [];
     let currentFilter = 'all';
@@ -378,25 +381,25 @@
       return devId;
     }
 
-    function generateLicenseKey(deviceId) {
-      let hash = 0;
-      const combined = deviceId.trim().toUpperCase() + SECRET_KEY;
-      
-      for (let i = 0; i < combined.length; i++) {
-        const char = combined.charCodeAt(i);
-        hash = ((hash << 5) - hash) + char;
-        hash |= 0;
-      }
-      
-      const positiveHash = Math.abs(hash).toString();
-      const prefix = deviceId.trim().toUpperCase().split('-')[1] || "0000";
-      const suffix = positiveHash.substring(0, 4);
-      
-      return `DKC-${prefix}-${suffix}`;
+    function b64urlToBytes(str) {
+      const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+      return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
     }
 
-    function checkProStatus() {
-      isProActive = localStorage.getItem("vdi_dekrou_pro") === "true";
+    async function verifyLicence(deviceId, key) {
+      const m = /^PRO-([A-Za-z0-9_-]{86})$/.exec(String(key || "").replace(/\s+/g, ""));
+      if (!m || !window.crypto || !crypto.subtle) return false;
+      try {
+        const pub = await crypto.subtle.importKey("jwk", LICENCE_PUBLIC_KEY, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+        return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, b64urlToBytes(m[1]), new TextEncoder().encode(LICENCE_PREFIX + deviceId));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function checkProStatus() {
+      localStorage.removeItem("vdi_dekrou_pro"); // ancien indicateur non sécurisé
+      isProActive = await verifyLicence(getDeviceId(), localStorage.getItem(LICENCE_STORAGE));
       const badge = document.getElementById("proBadgeStatus");
       if (isProActive) {
         badge.textContent = "Version PRO Illimitée";
@@ -420,15 +423,11 @@
       setTimeout(() => { window.location.href = webUrl; }, 500);
     }
 
-    function activateProVersion() {
-      const inputKey = document.getElementById("activationKeyInput").value.trim().toUpperCase();
-      const devId = getDeviceId();
-      const expectedKey = generateLicenseKey(devId);
-
-      if (inputKey === expectedKey) {
-        localStorage.setItem("vdi_dekrou_pro", "true");
-        isProActive = true;
-        checkProStatus();
+    async function activateProVersion() {
+      const inputKey = document.getElementById("activationKeyInput").value.replace(/\s+/g, "");
+      if (await verifyLicence(getDeviceId(), inputKey)) {
+        localStorage.setItem(LICENCE_STORAGE, inputKey);
+        await checkProStatus();
         closeModal("modalPro");
         alert("🎉 DEKROU CASH PRO est maintenant activé à vie sur cet appareil !");
       } else {
