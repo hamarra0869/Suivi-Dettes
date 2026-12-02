@@ -360,11 +360,11 @@
 'use strict';
 
 /* ============ Réglages de l'appli ============ */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const FREE_LIMIT = 5;                                   // clients gratuits
 const PRICE_TEXT = '5 000 FCFA, paiement unique';
 const WHATSAPP_CONTACT = '2250506509722';               // numéro WhatsApp de Valeurs d'Ivoires (commande et récupération de clé)
-const LICENCE_PUBLIC_KEY = null; // PLACEHOLDER_PUBLIC_KEY — clé publique ECDSA P-256 (JWK), à renseigner depuis l'atelier de licences
+const LICENCE_PUBLIC_KEY = {"kty":"EC","crv":"P-256","x":"WR4kA7VjQNgSpHXEi_X9jp8XPqEgrrxgwnQhGSQtMQg","y":"iYzacUIyjUQqkxy_x4ajA4JvDcpIobRsTXHqJkF1v5I"}; // clé publique ECDSA P-256 (sans danger) ; la clé privée est dans l'atelier de licences du propriétaire
 const LICENCE_PREFIX = 'DEKROU-CASH-PRO|';
 const K = { data: 'dkc_data_v2', meta: 'dkc_meta_v2', dev: 'dkc_device', lic: 'dkc_licence', snap: 'dkc_snapshot', corrupt: 'dkc_data_corrupt' };
 
