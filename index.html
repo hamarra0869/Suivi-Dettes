@@ -360,7 +360,7 @@
 'use strict';
 
 /* ============ Réglages de l'appli ============ */
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.0.3';
 const FREE_LIMIT = 5;                                   // clients gratuits
 const PRICE_TEXT = '5 000 FCFA, paiement unique';
 const WHATSAPP_CONTACT = '2250506509722';               // numéro WhatsApp de Valeurs d'Ivoires (commande et récupération de clé)
@@ -386,6 +386,13 @@ const nf = new Intl.NumberFormat('fr-FR');
 const money = (n) => nf.format(n).replace(/[  ]/g, ' ') + ' FCFA';
 const moneyPlain = (n) => nf.format(n).replace(/[  ]/g, ' ') + ' FCFA';
 const pad = (n) => String(n).padStart(2, '0');
+function dateCheck(date, due) {
+  const today = todayISO(), gap = daysBetween(date, today);
+  if (date > today) return 'Vous avez choisi le ' + frDate(date) + ', c\'est dans le futur.';
+  if (gap > 60) return 'Vous avez choisi le ' + frDate(date) + ', c\'est il y a ' + gap + ' jours.';
+  if (due && daysBetween(date, due) > 365) return 'L\'échéance du ' + frDate(due) + ' est dans plus d\'un an.';
+  return null;
+}
 function todayISO() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function addDaysISO(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function daysBetween(fromISO, toISO) { return Math.round((Date.parse(toISO + 'T00:00:00Z') - Date.parse(fromISO + 'T00:00:00Z')) / 86400000); }
@@ -421,7 +428,7 @@ async function sha256hex(text) { const d = await crypto.subtle.digest('SHA-256',
 
 /* ============ État et stockage ============ */
 let S = { v: 2, clients: [], entries: [] };
-let M = { shop: '', lastBackupAt: null, changes: 0, bannerSnoozeUntil: 0 };
+let M = { shop: '', lastBackupAt: null, changes: 0, bannerSnoozeUntil: 0, menuSide: 'left' };
 let storageOk = true;
 let corruptFound = false;
 let licensed = false;
@@ -626,10 +633,9 @@ function banners() {
   return box;
 }
 function renderHome(app, top) {
-  top.append(
-    h('div', { class: 'brand' }, M.shop || 'Dekrou Cash', h('small', { text: M.shop ? 'Dekrou Cash' : 'Carnet de crédits' })),
-    h('button', { class: 'icon-btn', type: 'button', onclick: openMenu, 'aria-label': 'Ouvrir le menu' }, 'Menu')
-  );
+  const brand = h('div', { class: 'brand' }, M.shop || 'Dekrou Cash', h('small', { text: M.shop ? 'Dekrou Cash' : 'Carnet de crédits' }));
+  const menuBtn = h('button', { class: 'icon-btn', type: 'button', onclick: openMenu, 'aria-label': 'Ouvrir le menu' }, '\u2630 Menu');
+  top.append(...(M.menuSide === 'right' ? [brand, menuBtn] : [menuBtn, brand]));
   const st = allStats();
   app.append(banners());
   const page = h('section', { class: 'page', 'aria-label': 'Total dû' },
@@ -752,7 +758,7 @@ $('#dlgCredit').addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-due]'); if (!b) return;
   $('#cDue').value = addDaysISO($('#cDate').value || todayISO(), Number(b.dataset.due));
 });
-$('#formCredit').addEventListener('submit', (ev) => {
+$('#formCredit').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   let cid = $('#cClient').value;
   const amt = parseAmount($('#cAmount').value);
@@ -760,6 +766,8 @@ $('#formCredit').addEventListener('submit', (ev) => {
   const date = $('#cDate').value; if (!ISO.test(date)) return showError('#cError', 'Choisissez la date du crédit.');
   const due = $('#cDue').value || null;
   if (due && due < date) return showError('#cError', 'L\'échéance doit être le jour du crédit ou après.');
+  const warn = dateCheck(date, due);
+  if (warn && !(await confirmDlg('Vérifiez la date', warn + ' Est-ce bien la bonne date ?', 'Oui, c\'est correct'))) return;
   let newClient = null;
   if (cid === '__new') {
     const name = $('#cName').value.trim();
@@ -803,6 +811,8 @@ $('#formPay').addEventListener('submit', async (ev) => {
   if (!c) return showError('#pError', 'Choisissez un client.');
   const amt = parseAmount($('#pAmount').value); if (!amt.ok) return showError('#pError', amt.error);
   const date = $('#pDate').value; if (!ISO.test(date)) return showError('#pError', 'Choisissez la date du paiement.');
+  const warn = dateCheck(date, null);
+  if (warn && !(await confirmDlg('Vérifiez la date', warn + ' Est-ce bien la bonne date ?', 'Oui, c\'est correct'))) return;
   const bal = clientStats(c, todayISO()).balance;
   if (amt.value > Math.max(bal, 0)) {
     const ok = await confirmDlg('Paiement supérieur à la dette', bal > 0 ? ('Ce client doit ' + moneyPlain(bal) + ' et vous encaissez ' + moneyPlain(amt.value) + '. La différence sera notée comme une avance. Continuer ?') : ('Ce client ne doit rien. Les ' + moneyPlain(amt.value) + ' seront notés comme une avance. Continuer ?'), 'Noter quand même');
@@ -1005,6 +1015,7 @@ function openMenu() {
   const list = $('#menuList'); list.replaceChildren();
   const add = (label, fn) => list.append(h('button', { class: 'btn', type: 'button', onclick: fn }, label));
   add('Sauvegarde et restauration', openBackup);
+  add(M.menuSide === 'right' ? 'Placer le menu à gauche' : 'Placer le menu à droite', () => { M.menuSide = M.menuSide === 'right' ? 'left' : 'right'; persistMeta(); closeDlg('dlgMenu'); render(); });
   add('Nom de ma boutique', openShop);
   add(licensed ? 'Version PRO active' : 'Passer à PRO (' + PRICE_TEXT + ')', openPro);
   if (deferredInstall) add('Installer l\'application', async () => { closeDlg('dlgMenu'); deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; });
