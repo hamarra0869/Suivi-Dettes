@@ -1,11 +1,13 @@
 /* Dekrou Cash — service worker.
    À CHAQUE nouvelle version de l'appli : changer VERSION ci-dessous (sinon les téléphones ne voient pas la mise à jour). */
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 const CACHE = 'dekrou-cash-' + VERSION;
 const FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'admin-licences/index.html',
+  'admin-licences/manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png'
@@ -34,10 +36,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // rien d'externe n'est mis en cache
 
-  // Pages : on sert la copie locale (rapide, hors-ligne), la nouvelle version arrive via le service worker.
+  // Pages : on sert la copie locale (rapide, hors-ligne). L'atelier de licences a sa propre page, il ne doit pas être remplacé par l'appli.
   if (req.mode === 'navigate') {
+    const adminPath = new URL('admin-licences/', self.registration.scope).pathname;
+    const target = url.pathname.startsWith(adminPath) ? 'admin-licences/index.html' : 'index.html';
     event.respondWith(
-      caches.match('index.html').then((hit) => hit || fetch(req))
+      caches.match(target).then((hit) => hit || fetch(req))
     );
     return;
   }

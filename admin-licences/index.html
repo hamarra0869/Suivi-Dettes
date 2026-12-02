@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#17233F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atelier Dekrou">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
 <title>Atelier de licences Dekrou Cash</title>
 <style>
   :root { --paper:#F4F6FA; --ink:#17233F; --muted:#55607A; --rule:#D9DFEE; --blue:#1D3FA8; --green:#1F7A4D; --red:#B42323; }
@@ -38,7 +44,7 @@
 </style>
 </head>
 <body>
-<header><h1>Atelier de licences</h1><p>Dekrou Cash PRO · réservé au propriétaire · fonctionne sans connexion</p></header>
+<header><h1>Atelier de licences</h1><p>Dekrou Cash PRO · réservé au propriétaire · installable sur l'écran d'accueil</p></header>
 <main>
 
 <!-- ÉTAPE 1 : créer les clés -->
@@ -222,6 +228,7 @@ async function restore(file) {
   } catch (e) { const m = 'Ce fichier n\'est pas une sauvegarde de clés Dekrou Cash.'; $('#toolMsg').textContent = m; if (!readVault()) err('#createErr', m); }
 }
 refresh();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', () => navigator.serviceWorker.register('../sw.js').catch(() => {}));
 })();
 </script>
 </body>
