@@ -143,6 +143,7 @@
   .client-head h1 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
   .client-head p { margin: 2px 0 0; color: var(--muted); }
   .client-head p.total { color: var(--ink); margin: 2px 0 8px; }
+  .client-head p.late { color: var(--red); }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
   .history-title { margin: 18px 0 8px; font-size: 17px; }
   .entry { padding: 12px 14px; border-bottom: 1px solid var(--rule); }
@@ -232,7 +233,7 @@
     </div>
     <div id="cNewWrap">
       <div class="field"><label for="cName">Nom du client</label><input id="cName" type="text" maxlength="60" autocomplete="off" placeholder="Ex. M. Kouassi"></div>
-      <div class="field"><label for="cPhone">Numéro WhatsApp (facultatif)</label><input id="cPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00"><div class="help">10 chiffres. Sans numéro, vous ne pourrez pas relancer ce client sur WhatsApp.</div></div>
+      <div class="field"><label for="cPhone">Téléphone (facultatif)</label><input id="cPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00"><div class="help">10 chiffres. Sans numéro, pas de relance par WhatsApp ou SMS.</div></div>
     </div>
     <div class="field"><label for="cAmount">Montant (FCFA)</label><input id="cAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Ex. 15 000"><div class="help" id="cAmountEcho" aria-live="polite"></div></div>
     <div class="two">
@@ -274,7 +275,7 @@
   <form class="sheet" id="formClient" method="dialog" novalidate>
     <h2 id="dlgClientTitle">Modifier le client</h2>
     <div class="field"><label for="eName">Nom du client</label><input id="eName" type="text" maxlength="60" autocomplete="off"></div>
-    <div class="field"><label for="ePhone">Numéro WhatsApp</label><input id="ePhone" type="tel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00"></div>
+    <div class="field"><label for="ePhone">Téléphone</label><input id="ePhone" type="tel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00"></div>
     <p class="error" id="eError" role="alert" hidden></p>
     <div class="two"><button type="button" class="btn ghost" data-close>Fermer</button><button type="submit" class="btn primary">Enregistrer</button></div>
   </form>
@@ -284,7 +285,7 @@
 <dialog id="dlgRelance" aria-labelledby="dlgRelanceTitle">
   <div class="sheet">
     <h2 id="dlgRelanceTitle">Relancer le client</h2>
-    <p class="hint">Choisissez le ton, relisez le message, puis envoyez-le.</p>
+    <p class="hint">Choisissez le ton, relisez le message, puis envoyez-le par WhatsApp ou SMS.</p>
     <div class="tones">
       <button type="button" class="chip" data-tone="amicale" aria-pressed="true">Amical</button>
       <button type="button" class="chip" data-tone="ferme" aria-pressed="false">Ferme</button>
@@ -358,10 +359,10 @@
   <div class="sheet">
     <h2 id="dlgHelpTitle">Comment ça marche</h2>
     <ol style="padding-left:20px;margin:10px 0 14px">
-      <li><strong>Noter un crédit</strong> quand un client prend à crédit. Vous pouvez en noter plusieurs pour le même client.</li>
-      <li><strong>Encaisser un paiement</strong> à chaque versement, même partiel. Le solde se calcule tout seul.</li>
-      <li><strong>Relancer</strong> sur WhatsApp en un geste, avec un message prêt que vous pouvez modifier.</li>
-      <li><strong>Sauvegarder</strong> régulièrement (menu, puis Sauvegarde). Sans sauvegarde, un téléphone perdu ou réinitialisé emporte le carnet.</li>
+      <li><strong>+ Mouvement</strong> : notez un crédit (échéance proposée dans 7 jours) ou une avance reçue.</li>
+      <li><strong>Encaisser</strong> à chaque versement, même partiel. Les paiements soldent d'abord les crédits les plus anciens.</li>
+      <li><strong>À relancer aujourd'hui</strong> : à l'ouverture, les clients dont l'échéance est passée ou tombe aujourd'hui. Un toucher sur WhatsApp ou SMS ouvre le message prêt.</li>
+      <li><strong>Sauvegarder</strong> chaque semaine (menu, puis Sauvegarde). Sans sauvegarde, un téléphone perdu ou réinitialisé emporte le carnet.</li>
     </ol>
     <p class="small-print">Tout reste sur votre téléphone. Aucun compte, aucune donnée envoyée à un serveur. L'appli fonctionne sans connexion après la première ouverture.</p>
     <button type="button" class="btn ghost block" data-close style="margin-top:12px">Fermer</button>
@@ -382,7 +383,7 @@
 'use strict';
 
 /* ============ Réglages de l'appli ============ */
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const FREE_LIMIT = 5;                                   // clients gratuits
 const PRICE_TEXT = '5 000 FCFA, paiement unique';
 const WHATSAPP_CONTACT = '2250506509722';               // numéro WhatsApp de Valeurs d'Ivoires (commande et récupération de clé)
@@ -652,6 +653,7 @@ function banners() {
   if (corruptFound) box.append(h('div', { class: 'banner danger', role: 'alert' }, h('p', { text: 'Les données enregistrées sur ce téléphone étaient illisibles. Une copie a été conservée. Restaurez une sauvegarde pour retrouver votre carnet.' }), h('button', { type: 'button', onclick: openBackup }, 'Restaurer')));
   if (!storageOk) box.append(h('div', { class: 'banner danger', role: 'alert' }, h('p', { text: 'Le téléphone refuse d\'enregistrer. Faites une sauvegarde maintenant.' }), h('button', { type: 'button', onclick: openBackup }, 'Sauvegarder')));
   if (updateReady) box.append(h('div', { class: 'banner info' }, h('p', { text: 'Une nouvelle version est disponible.' }), h('button', { type: 'button', onclick: applyUpdate }, 'Actualiser')));
+  if (!M.shop && S.entries.length > 0) box.append(h('div', { class: 'banner info' }, h('p', { text: 'Ajoutez le nom de votre boutique : vos clients le verront dans les relances.' }), h('button', { type: 'button', onclick: openShop }, 'Ajouter')));
   const need = S.entries.length > 0 && Date.now() > (M.bannerSnoozeUntil || 0) && ((M.changes || 0) >= 10 || (M.lastBackupAt ? daysBetween(M.lastBackupAt.slice(0, 10), todayISO()) >= 7 : (M.changes || 0) >= 3));
   if (need) box.append(h('div', { class: 'banner' }, h('p', { text: M.lastBackupAt ? 'Dernière sauvegarde le ' + frDate(M.lastBackupAt.slice(0, 10)) + '. Pensez à en faire une nouvelle.' : 'Vous n\'avez encore aucune sauvegarde de votre carnet.' }), h('button', { type: 'button', onclick: openBackup }, 'Sauvegarder')));
   return box;
@@ -675,8 +677,8 @@ function renderHome(app, top) {
   if (!S.clients.length) {
     app.append(h('div', { class: 'ledger' }, h('div', { class: 'empty' },
       h('h2', { text: 'Votre carnet est vide' }),
-      h('p', { text: 'Notez votre premier crédit pour commencer. Tout reste sur ce téléphone.' }),
-      h('button', { class: 'btn primary', type: 'button', onclick: () => openCredit() }, 'Noter un crédit'))));
+      h('p', { text: 'Touchez « + Mouvement » pour noter votre premier crédit. Tout reste sur ce téléphone.' }),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openCredit() }, '+ Mouvement'))));
     return;
   }
   app.append(renderDueToday(st));
@@ -690,6 +692,7 @@ function renderHome(app, top) {
   app.append(h('div', { id: 'listBox' }));
   renderList();
 }
+function entryLabel(e) { return e.type === 'credit' ? 'Crédit' : (e.method === 'Avance' ? 'Avance reçue' : 'Paiement'); }
 function relancedToday(c) { return !!(c.lastRelanceAt && c.lastRelanceAt.slice(0, 10) === todayISO()); }
 function lastRelanceText(c) {
   if (!c.lastRelanceAt) return '';
@@ -765,14 +768,12 @@ function renderClient(app, top) {
   if (c.lastRelanceAt) head.append(h('p', { class: 'meta', style: 'color:var(--muted);margin:6px 0 0', text: lastRelanceText(c) + ' à ' + frDateTime(c.lastRelanceAt).split(' à ')[1] }));
   app.append(head);
   app.append(h('div', { class: 'actions' },
-    h('button', { class: 'btn pay', type: 'button', onclick: () => openPay(c.id) }, 'Encaisser'),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => openCredit(c.id) }, 'Noter un crédit'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => openRelance(c.id), disabled: !ph.intl || s.balance <= 0 }, 'Relancer'),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => openRelance(c.id), disabled: !ph.intl || s.balance <= 0 }, 'Relancer'),
     h('button', { class: 'btn ghost', type: 'button', onclick: () => sendStatement(c.id), disabled: !ph.intl }, 'Relevé WhatsApp'),
     h('button', { class: 'btn ghost', type: 'button', onclick: () => printStatement(c.id) }, 'Imprimer / PDF'),
     h('button', { class: 'btn danger', type: 'button', onclick: () => deleteClient(c.id) }, 'Supprimer')
   ));
-  if (!ph.intl) app.append(h('p', { class: 'small-print', text: 'Ajoutez un numéro WhatsApp (bouton Modifier) pour relancer ce client et lui envoyer son relevé.' }));
+  if (!ph.intl) app.append(h('p', { class: 'small-print', text: 'Ajoutez son numéro (bouton Modifier) pour le relancer par WhatsApp ou SMS et lui envoyer son relevé.' }));
   app.append(h('h2', { class: 'history-title', text: 'Historique' }));
   const es = S.entries.filter((e) => e.clientId === c.id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.createdAt < b.createdAt ? 1 : -1)));
   const led = h('div', { class: 'ledger' });
@@ -781,13 +782,13 @@ function renderClient(app, top) {
     const isCredit = e.type === 'credit';
     const rem = s.remByCredit.get(e.id);
     const bits = [frDate(e.date)];
-    if (!isCredit && e.method) bits.push(e.method);
+    if (!isCredit && e.method && e.method !== 'Avance') bits.push(e.method);
     if (e.note) bits.push(e.note);
     if (isCredit && !e.voidedAt && e.dueDate) bits.push('Échéance le ' + frDate(e.dueDate));
     if (isCredit && !e.voidedAt && rem != null && rem < e.amount) bits.push(rem === 0 ? 'Réglé' : 'Reste ' + moneyPlain(rem));
     led.append(h('div', { class: 'entry' + (e.voidedAt ? ' void' : '') },
       h('div', { class: 'line' },
-        h('span', { class: 'kind', text: isCredit ? 'Crédit' : 'Paiement' }),
+        h('span', { class: 'kind', text: entryLabel(e) }),
         h('span', { class: (isCredit ? 'amt-in' : 'amt-out') + ' num', text: (isCredit ? '+\u00a0' : '−\u00a0') + money(e.amount) })),
       h('div', { class: 'note', text: bits.join(' · ') }),
       e.voidedAt ? h('div', { class: 'void-tag', text: 'Annulée le ' + frDate(e.voidedAt.slice(0, 10)) }) : h('button', { class: 'link-btn', type: 'button', onclick: () => voidEntry(e.id) }, 'Annuler cette opération')));
@@ -938,17 +939,18 @@ function openWhatsApp(intl, text) {
   const w = window.open(url, '_blank', 'noopener');
   if (!w) location.href = url;
 }
-function shopName() { return M.shop || 'ma boutique'; }
+function shopName() { return M.shop || ''; }
+const chez = () => (M.shop ? ' chez ' + M.shop : '');
 function relanceText(c, tone) {
-  const s = clientStats(c, todayISO()); const shop = shopName();
+  const s = clientStats(c, todayISO());
   const bal = Math.max(s.balance, 0);
   const due = s.dueAmount > 0 ? s.dueAmount : bal;
   const dueDate = s.oldestDue || s.nextDue;
   const rest = bal > due ? ' (reste total : ' + moneyPlain(bal) + ')' : '';
-  const pay = 'Vous pouvez régler en espèces, par Wave, Orange Money ou MTN MoMo.';
-  if (tone === 'urgente') return 'Bonjour ' + c.name + ', votre crédit de ' + moneyPlain(due) + ' chez ' + shop + (dueDate ? ' devait être réglé le ' + frDate(dueDate) : ' est à régler') + (s.overdueDays ? ', soit ' + s.overdueDays + ' jour' + (s.overdueDays > 1 ? 's' : '') + ' de retard' : '') + rest + '. Merci de passer le régler aujourd\'hui. ' + pay;
-  if (tone === 'ferme') return 'Bonjour ' + c.name + ', sauf erreur de notre part, ' + moneyPlain(due) + ' restent dus chez ' + shop + (dueDate ? ' (échéance du ' + frDate(dueDate) + ')' : '') + rest + '. ' + pay;
-  return 'Bonjour ' + c.name + ', petit rappel : ' + moneyPlain(due) + ' sont à régler chez ' + shop + (dueDate ? (dueDate === todayISO() ? ' aujourd\'hui' : ' (échéance du ' + frDate(dueDate) + ')') : '') + rest + '. Merci beaucoup !';
+  const pay = 'Paiement possible en espèces, par Wave, Orange Money ou MTN MoMo.';
+  if (tone === 'urgente') return 'Bonjour ' + c.name + ', votre crédit de ' + moneyPlain(due) + chez() + (dueDate ? ' devait être réglé le ' + frDate(dueDate) : ' est à régler') + (s.overdueDays ? ', soit ' + s.overdueDays + ' jour' + (s.overdueDays > 1 ? 's' : '') + ' de retard' : '') + rest + '. Merci de passer aujourd\'hui. ' + pay;
+  if (tone === 'ferme') return 'Bonjour ' + c.name + ', sauf erreur de notre part, ' + moneyPlain(due) + ' restent dus' + chez() + (dueDate ? ' (échéance du ' + frDate(dueDate) + ')' : '') + rest + '. ' + pay;
+  return 'Bonjour ' + c.name + ', petit rappel : ' + moneyPlain(due) + ' sont à régler' + chez() + (dueDate ? (dueDate === todayISO() ? ' aujourd\'hui' : ' (échéance du ' + frDate(dueDate) + ')') : '') + rest + '. Merci beaucoup !';
 }
 function autoTone(c) { const s = clientStats(c, todayISO()); return s.overdueDays > 0 ? 'urgente' : 'amicale'; }
 function openSMS(intl, text) {
@@ -976,7 +978,7 @@ function setTone(tone) {
 }
 document.querySelectorAll('#dlgRelance [data-tone]').forEach((b) => b.addEventListener('click', () => setTone(b.dataset.tone)));
 $('#rSend').addEventListener('click', () => {
-  const ph = normPhone(relanceClient.phone); if (!ph.intl) return showError('#rError', 'Ajoutez un numéro WhatsApp à ce client.');
+  const ph = normPhone(relanceClient.phone); if (!ph.intl) return showError('#rError', 'Ajoutez un numéro à ce client.');
   const t = $('#rText').value.trim(); if (!t) return showError('#rError', 'Le message est vide.');
   openWhatsApp(ph.intl, t); closeDlg('dlgRelance'); markRelanced(relanceClient, 'wa');
 });
@@ -995,9 +997,9 @@ function sendStatement(id) {
   const ph = normPhone(c.phone); if (!ph.intl) return;
   const { s, es } = statementLines(c);
   const last = es.slice(-30);
-  let t = '*Relevé de compte — ' + shopName() + '*\nClient : ' + c.name + '\nÀ la date du ' + frDate(todayISO()) + '\n------------------\n';
+  let t = '*Relevé de compte' + (M.shop ? ' : ' + M.shop : '') + '*\nClient : ' + c.name + '\nÀ la date du ' + frDate(todayISO()) + '\n------------------\n';
   if (es.length > last.length) t += '(Les 30 dernières opérations)\n';
-  for (const e of last) t += frDate(e.date) + ' · ' + (e.type === 'credit' ? 'Crédit +' : 'Paiement −') + moneyPlain(e.amount) + (e.note ? ' (' + e.note + ')' : '') + '\n';
+  for (const e of last) t += frDate(e.date) + ' · ' + (e.type === 'credit' ? 'Crédit +' : entryLabel(e) + ' −') + moneyPlain(e.amount) + (e.note ? ' (' + e.note + ')' : '') + '\n';
   t += '------------------\n*' + (s.balance < 0 ? 'Avance : ' : 'Reste à payer : ') + moneyPlain(Math.abs(s.balance)) + '*';
   openWhatsApp(ph.intl, t);
 }
@@ -1005,11 +1007,11 @@ function printStatement(id) {
   const c = S.clients.find((x) => x.id === id); if (!c) return;
   const { s, es } = statementLines(c);
   const pa = $('#printArea'); pa.replaceChildren(
-    h('h1', { text: 'Relevé de compte — ' + shopName() }),
+    h('h1', { text: 'Relevé de compte' + (M.shop ? ' : ' + M.shop : '') }),
     h('div', { text: 'Client : ' + c.name + (c.phone ? ' · ' + c.phone : '') }),
     h('div', { text: 'Édité le ' + frDate(todayISO()) }),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Date' }), h('th', { text: 'Opération' }), h('th', { class: 'r', text: 'Montant' }))),
-      h('tbody', {}, es.map((e) => h('tr', {}, h('td', { text: frDate(e.date) }), h('td', { text: (e.type === 'credit' ? 'Crédit' : 'Paiement' + (e.method ? ' (' + e.method + ')' : '')) + (e.note ? ' — ' + e.note : '') }), h('td', { class: 'r', text: (e.type === 'credit' ? '+ ' : '− ') + moneyPlain(e.amount) }))))),
+      h('tbody', {}, es.map((e) => h('tr', {}, h('td', { text: frDate(e.date) }), h('td', { text: (e.type === 'credit' ? 'Crédit' : entryLabel(e) + (e.method && e.method !== 'Avance' ? ' (' + e.method + ')' : '')) + (e.note ? ' · ' + e.note : '') }), h('td', { class: 'r', text: (e.type === 'credit' ? '+ ' : '− ') + moneyPlain(e.amount) }))))),
     h('div', { class: 'tot', text: (s.balance < 0 ? 'Avance : ' : 'Reste à payer : ') + moneyPlain(Math.abs(s.balance)) }));
   window.print();
 }
@@ -1037,7 +1039,7 @@ function exportCSV() {
   if (!S.entries.length) { toast('Rien à exporter pour le moment.', true); return; }
   const today = todayISO(); const byId = new Map(S.clients.map((c) => [c.id, c]));
   const rows = [['Date', 'Client', 'Téléphone', 'Opération', 'Montant FCFA', 'Moyen de paiement', 'Échéance', 'Note', 'Statut']];
-  for (const e of [...S.entries].sort((a, b) => (a.date < b.date ? -1 : 1))) { const c = byId.get(e.clientId); rows.push([frDate(e.date), c.name, c.phone, e.type === 'credit' ? 'Crédit' : 'Paiement', (e.type === 'credit' ? '' : '-') + e.amount, e.method || '', frDate(e.dueDate), e.note || '', e.voidedAt ? 'Annulée' : 'Valide']); }
+  for (const e of [...S.entries].sort((a, b) => (a.date < b.date ? -1 : 1))) { const c = byId.get(e.clientId); rows.push([frDate(e.date), c.name, c.phone, entryLabel(e), (e.type === 'credit' ? '' : '-') + e.amount, e.method || '', frDate(e.dueDate), e.note || '', e.voidedAt ? 'Annulée' : 'Valide']); }
   rows.push([]); rows.push(['Soldes au ' + frDate(today)]); rows.push(['Client', 'Téléphone', 'Reste à payer FCFA']);
   for (const c of S.clients) rows.push([c.name, c.phone, clientStats(c, today).balance]);
   const text = '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
