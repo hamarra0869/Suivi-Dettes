@@ -102,6 +102,23 @@
   .row .amt { text-align: right; flex: none; }
   .row .amt strong { display: block; font-size: 18px; }
   .late { color: var(--red); font-weight: 700; }
+  .section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 18px 2px 8px; font-size: 18px; }
+  .section-title small { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .due-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+  .due-card:last-child { border-bottom: 0; }
+  .due-card.done { background: #F7F9FD; }
+  .due-card .who { border: 0; background: none; padding: 0; text-align: left; min-height: 44px; color: inherit; font: inherit; min-width: 0; }
+  .due-card .who .name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .due-card .who .meta { display: block; font-size: 14px; color: var(--muted); }
+  .due-card .owed { text-align: right; font-size: 18px; font-weight: 800; color: var(--red); white-space: nowrap; align-self: center; }
+  .due-card.done .owed { color: var(--ink); }
+  .due-card .acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .due-card .acts .btn { min-height: 48px; }
+  .btn.wa { background: #1F7A4D; color: #fff; }
+  .btn.sms { background: #fff; border-color: #B9C3DD; color: var(--ink); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 14px; }
+  .seg .chip { width: 100%; }
+  .seg .chip[aria-pressed="true"], .tones .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
   .ok { color: var(--green); font-weight: 700; }
 
   .empty { text-align: center; padding: 34px 20px; }
@@ -193,7 +210,7 @@
 <main id="app" aria-live="polite"></main>
 <div class="bar" id="bar" hidden>
   <div class="inner">
-    <button class="btn primary" id="btnCredit" type="button">Noter un crédit</button>
+    <button class="btn primary" id="btnCredit" type="button">+ Mouvement</button>
     <button class="btn pay" id="btnPay" type="button">Encaisser</button>
   </div>
 </div>
@@ -203,8 +220,12 @@
 <!-- Crédit -->
 <dialog id="dlgCredit" aria-labelledby="dlgCreditTitle">
   <form class="sheet" id="formCredit" method="dialog" novalidate>
-    <h2 id="dlgCreditTitle">Noter un crédit</h2>
-    <p class="hint">Ce que le client prend maintenant et paiera plus tard.</p>
+    <h2 id="dlgCreditTitle">Nouveau mouvement</h2>
+    <div class="seg" role="group" aria-label="Type de mouvement">
+      <button type="button" class="chip" data-kind="credit" aria-pressed="true">Crédit accordé</button>
+      <button type="button" class="chip" data-kind="advance" aria-pressed="false">Avance reçue</button>
+    </div>
+    <p class="hint" id="cKindHint">Ce que le client prend maintenant et paiera plus tard.</p>
     <div class="field" id="fCreditClientWrap">
       <label for="cClient">Client</label>
       <select id="cClient"></select>
@@ -216,16 +237,16 @@
     <div class="field"><label for="cAmount">Montant (FCFA)</label><input id="cAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Ex. 15 000"><div class="help" id="cAmountEcho" aria-live="polite"></div></div>
     <div class="two">
       <div class="field"><label for="cDate">Date</label><input id="cDate" type="date"></div>
-      <div class="field"><label for="cDue">Échéance</label><input id="cDue" type="date"></div>
+      <div class="field" id="cDueWrap"><label for="cDue">Échéance</label><input id="cDue" type="date"></div>
     </div>
-    <div class="qd" aria-label="Échéance rapide">
+    <div class="qd" id="cQuickDue" aria-label="Échéance rapide">
       <button type="button" class="chip" data-due="7">Dans 7 jours</button>
       <button type="button" class="chip" data-due="15">Dans 15 jours</button>
       <button type="button" class="chip" data-due="30">Dans 30 jours</button>
     </div>
     <div class="field" style="margin-top:14px"><label for="cNote">Articles ou note (facultatif)</label><input id="cNote" type="text" maxlength="200" lang="fr" list="noteSuggest" autocomplete="off" autocapitalize="sentences" spellcheck="true" autocorrect="on" placeholder="Ex. 2 casiers de boisson"><datalist id="noteSuggest"></datalist></div>
     <p class="error" id="cError" role="alert" hidden></p>
-    <div class="two"><button type="button" class="btn ghost" data-close>Fermer</button><button type="submit" class="btn primary">Noter le crédit</button></div>
+    <div class="two"><button type="button" class="btn ghost" data-close>Fermer</button><button type="submit" class="btn primary" id="cSubmit">Enregistrer</button></div>
   </form>
 </dialog>
 
@@ -262,7 +283,7 @@
 <!-- Relance -->
 <dialog id="dlgRelance" aria-labelledby="dlgRelanceTitle">
   <div class="sheet">
-    <h2 id="dlgRelanceTitle">Relancer sur WhatsApp</h2>
+    <h2 id="dlgRelanceTitle">Relancer le client</h2>
     <p class="hint">Choisissez le ton, relisez le message, puis envoyez-le.</p>
     <div class="tones">
       <button type="button" class="chip" data-tone="amicale" aria-pressed="true">Amical</button>
@@ -271,7 +292,8 @@
     </div>
     <div class="field"><label for="rText">Message</label><textarea id="rText"></textarea></div>
     <p class="error" id="rError" role="alert" hidden></p>
-    <div class="two"><button type="button" class="btn ghost" data-close>Fermer</button><button type="button" class="btn pay" id="rSend">Ouvrir WhatsApp</button></div>
+    <div class="two"><button type="button" class="btn sms" id="rSms">SMS</button><button type="button" class="btn wa" id="rSend">WhatsApp</button></div>
+    <button type="button" class="btn ghost block" data-close style="margin-top:10px">Fermer</button>
   </div>
 </dialog>
 
@@ -360,7 +382,7 @@
 'use strict';
 
 /* ============ Réglages de l'appli ============ */
-const APP_VERSION = '2.0.4';
+const APP_VERSION = '2.1.0';
 const FREE_LIMIT = 5;                                   // clients gratuits
 const PRICE_TEXT = '5 000 FCFA, paiement unique';
 const WHATSAPP_CONTACT = '2250506509722';               // numéro WhatsApp de Valeurs d'Ivoires (commande et récupération de clé)
@@ -441,6 +463,7 @@ function validateData(d) {
   const ids = new Set();
   for (const c of d.clients) {
     if (!c || typeof c.id !== 'string' || !c.id || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 120 || typeof c.phone !== 'string' || c.phone.length > 30) { err.push('Un client est incomplet.'); break; }
+    if (c.lastRelanceAt != null && (typeof c.lastRelanceAt !== 'string' || isNaN(Date.parse(c.lastRelanceAt)))) { err.push('Une date de relance est invalide.'); break; }
     if (ids.has(c.id)) { err.push('Un client apparaît deux fois.'); break; }
     ids.add(c.id);
   }
@@ -516,11 +539,19 @@ function clientStats(c, today) {
   for (const cr of credits) { const use = Math.min(cr.rem, paid); cr.rem -= use; paid -= use; }
   const balance = totalCredit - es.filter((e) => e.type === 'payment').reduce((s, e) => s + e.amount, 0);
   let overdueAmount = 0, overdueDays = 0;
-  for (const cr of credits) if (cr.rem > 0 && cr.e.dueDate && cr.e.dueDate < today) { overdueAmount += cr.rem; overdueDays = Math.max(overdueDays, daysBetween(cr.e.dueDate, today)); }
+  let dueAmount = 0, oldestDue = null;
+  for (const cr of credits) {
+    if (cr.rem <= 0 || !cr.e.dueDate || cr.e.dueDate > today) continue;
+    dueAmount += cr.rem;
+    if (!oldestDue || cr.e.dueDate < oldestDue) oldestDue = cr.e.dueDate;
+    if (cr.e.dueDate < today) { overdueAmount += cr.rem; overdueDays = Math.max(overdueDays, daysBetween(cr.e.dueDate, today)); }
+  }
+  if (balance <= 0) { dueAmount = 0; overdueAmount = 0; overdueDays = 0; oldestDue = null; }
+  dueAmount = Math.min(dueAmount, Math.max(balance, 0));
   const open = credits.filter((x) => x.rem > 0);
   const nextDue = open.map((x) => x.e.dueDate).filter(Boolean).sort()[0] || null;
   const last = S.entries.filter((e) => e.clientId === c.id).reduce((m, e) => (e.createdAt > m ? e.createdAt : m), c.createdAt || '');
-  return { balance, overdueAmount, overdueDays, nextDue, remByCredit: new Map(credits.map((x) => [x.e.id, x.rem])), last };
+  return { balance, overdueAmount, overdueDays, dueAmount, oldestDue, nextDue, remByCredit: new Map(credits.map((x) => [x.e.id, x.rem])), last };
 }
 function allStats() {
   const today = todayISO();
@@ -530,8 +561,8 @@ function allStats() {
     rows,
     total: owing.reduce((t, r) => t + r.s.balance, 0),
     owingCount: owing.length,
-    lateAmount: rows.reduce((t, r) => t + r.s.overdueAmount, 0),
-    lateCount: rows.filter((r) => r.s.overdueAmount > 0).length
+    lateAmount: rows.reduce((t, r) => t + r.s.dueAmount, 0),
+    lateCount: rows.filter((r) => r.s.dueAmount > 0).length
   };
 }
 
@@ -613,7 +644,7 @@ function render() {
   app.replaceChildren(); top.replaceChildren();
   const isHome = view.name === 'home' || !S.clients.some((c) => c.id === view.id);
   if (!isHome && view.name === 'client') renderClient(app, top); else { view = { name: 'home', id: null }; renderHome(app, top); }
-  $('#bar').hidden = !(view.name === 'home');
+  $('#bar').hidden = false;
   $('#btnCredit').disabled = false;
 }
 function banners() {
@@ -636,7 +667,7 @@ function renderHome(app, top) {
     h('p', { class: 'total num', text: money(st.total) }),
     h('div', { class: 'sub' },
       h('span', { text: st.owingCount + (st.owingCount > 1 ? ' clients doivent' : ' client doit') }),
-      st.lateCount ? h('button', { class: 'late-link num', type: 'button', onclick: () => { filter = 'late'; render(); } }, money(st.lateAmount) + ' en retard (' + st.lateCount + ')') : h('span', { class: 'ok', text: st.owingCount ? 'Aucun retard' : 'Tout est réglé' })
+      st.lateCount ? h('span', { class: 'late num', text: money(st.lateAmount) + ' à relancer (' + st.lateCount + ')' }) : h('span', { class: 'ok', text: st.owingCount ? 'Personne à relancer' : 'Tout est réglé' })
     ),
     (licensed || !licenceChecked) ? null : h('p', { class: 'limit-note', text: 'Version gratuite : ' + Math.min(S.clients.length, FREE_LIMIT) + ' client' + (S.clients.length > 1 ? 's' : '') + ' sur ' + FREE_LIMIT + '. ' }, h('button', { class: 'link-btn', type: 'button', onclick: openPro }, 'Passer à PRO'))
   );
@@ -648,14 +679,49 @@ function renderHome(app, top) {
       h('button', { class: 'btn primary', type: 'button', onclick: () => openCredit() }, 'Noter un crédit'))));
     return;
   }
+  app.append(renderDueToday(st));
+  app.append(h('h2', { class: 'section-title' }, 'Tous les clients', h('small', { text: S.clients.length + ' client' + (S.clients.length > 1 ? 's' : '') })));
   const search = h('input', { class: 'search', type: 'search', placeholder: 'Chercher un nom ou un numéro', 'aria-label': 'Chercher un client', value: query });
   search.addEventListener('input', () => { query = search.value; renderList(); });
   app.append(search);
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filtrer la liste' });
-  for (const [k, label] of [['all', 'Tous'], ['owing', 'Doivent'], ['late', 'En retard'], ['paid', 'Soldés']]) chips.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(filter === k), onclick: () => { filter = k; render(); } }, label));
+  for (const [k, label] of [['all', 'Tous'], ['owing', 'Doivent'], ['late', 'À relancer'], ['paid', 'Soldés']]) chips.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(filter === k), onclick: () => { filter = k; render(); } }, label));
   app.append(chips);
   app.append(h('div', { id: 'listBox' }));
   renderList();
+}
+function relancedToday(c) { return !!(c.lastRelanceAt && c.lastRelanceAt.slice(0, 10) === todayISO()); }
+function lastRelanceText(c) {
+  if (!c.lastRelanceAt) return '';
+  const via = c.lastRelanceVia === 'sms' ? 'SMS' : 'WhatsApp';
+  return relancedToday(c) ? 'Relancé aujourd\'hui (' + via + ')' : 'Dernière relance le ' + frDate(c.lastRelanceAt.slice(0, 10)) + ' (' + via + ')';
+}
+function renderDueToday(st) {
+  const rows = st.rows.filter((r) => r.s.dueAmount > 0)
+    .sort((a, b) => (relancedToday(a.c) - relancedToday(b.c)) || (b.s.overdueDays - a.s.overdueDays) || (b.s.dueAmount - a.s.dueAmount) || a.c.name.localeCompare(b.c.name, 'fr'));
+  const todo = rows.filter((r) => !relancedToday(r.c)).length;
+  const box = h('section', { 'aria-label': 'Clients à relancer aujourd\'hui' },
+    h('h2', { class: 'section-title' }, 'À relancer aujourd\'hui', h('small', { text: rows.length ? (todo ? todo + ' à faire' : 'Tout est fait') : '' })));
+  if (!rows.length) { box.append(h('div', { class: 'ledger' }, h('div', { class: 'empty', style: 'padding:20px' }, h('p', { style: 'margin:0', text: 'Personne à relancer aujourd\'hui.' })))); return box; }
+  const led = h('div', { class: 'ledger' });
+  for (const { c, s } of rows) {
+    const ph = normPhone(c.phone);
+    const when = s.overdueDays > 0 ? 'En retard de ' + s.overdueDays + ' j · échéance ' + frDate(s.oldestDue) : 'Échéance aujourd\'hui';
+    const last = lastRelanceText(c);
+    led.append(h('div', { class: 'due-card' + (relancedToday(c) ? ' done' : '') },
+      h('button', { class: 'who', type: 'button', onclick: () => go('client', c.id) },
+        h('span', { class: 'name', text: c.name }),
+        h('span', { class: 'meta', text: when }),
+        last ? h('span', { class: 'meta', text: last }) : null),
+      h('span', { class: 'owed num', text: moneyPlain(s.dueAmount) + ' dus' }),
+      ph.intl
+        ? h('div', { class: 'acts' },
+            h('button', { class: 'btn wa', type: 'button', onclick: () => quickRelance(c.id, 'wa') }, 'WhatsApp'),
+            h('button', { class: 'btn sms', type: 'button', onclick: () => quickRelance(c.id, 'sms') }, 'SMS'))
+        : h('div', { class: 'acts' }, h('button', { class: 'btn ghost', type: 'button', style: 'grid-column:1/-1', onclick: () => openClientEdit(c.id) }, 'Ajouter son numéro pour relancer'))));
+  }
+  box.append(led);
+  return box;
 }
 function renderList() {
   const box = $('#listBox'); if (!box) return;
@@ -663,7 +729,7 @@ function renderList() {
   const q = query.trim().toLowerCase(); const qd = q.replace(/\D/g, '');
   let rows = allStats().rows.filter((r) => !q || r.c.name.toLowerCase().includes(q) || (qd && r.c.phone.replace(/\D/g, '').includes(qd)));
   if (filter === 'owing') rows = rows.filter((r) => r.s.balance > 0);
-  if (filter === 'late') rows = rows.filter((r) => r.s.overdueAmount > 0);
+  if (filter === 'late') rows = rows.filter((r) => r.s.dueAmount > 0);
   if (filter === 'paid') rows = rows.filter((r) => r.s.balance <= 0);
   rows.sort((a, b) => (b.s.overdueDays - a.s.overdueDays) || (b.s.balance - a.s.balance) || a.c.name.localeCompare(b.c.name, 'fr'));
   if (!rows.length) { box.append(h('div', { class: 'ledger' }, h('div', { class: 'empty' }, h('p', { text: 'Aucun client ne correspond.' })))); return; }
@@ -671,6 +737,7 @@ function renderList() {
   for (const { c, s } of rows) {
     let status;
     if (s.overdueAmount > 0) status = h('span', { class: 'late', text: 'En retard de ' + s.overdueDays + ' j' });
+    else if (s.dueAmount > 0) status = h('span', { class: 'late', text: 'À régler aujourd\'hui' });
     else if (s.balance > 0) status = h('span', { class: 'meta', text: s.nextDue ? 'Échéance le ' + frDate(s.nextDue) : 'À régler' });
     else if (s.balance < 0) status = h('span', { class: 'meta', text: 'Avance versée' });
     else status = h('span', { class: 'ok', text: 'Soldé' });
@@ -693,8 +760,9 @@ function renderClient(app, top) {
     h('p', {}, c.phone ? h('a', { href: 'tel:' + (ph.intl ? '+' + ph.intl : c.phone), text: ph.display || c.phone, style: 'color:inherit' }) : 'Pas de numéro'),
     h('p', { class: 'label', style: 'margin-top:12px', text: s.balance < 0 ? 'Avance versée' : 'Reste à payer' }),
     h('p', { class: 'total num', text: money(Math.abs(s.balance)) }),
-    s.overdueAmount > 0 ? h('p', { class: 'late', text: money(s.overdueAmount) + ' en retard de ' + s.overdueDays + ' jours' }) : (s.balance > 0 && s.nextDue ? h('p', { class: 'meta', style: 'color:var(--muted);margin:0', text: 'Prochaine échéance : ' + frDate(s.nextDue) }) : (s.balance === 0 ? h('p', { class: 'ok', style: 'margin:0', text: 'Compte soldé' }) : null))
+    s.overdueAmount > 0 ? h('p', { class: 'late', text: money(s.dueAmount) + ' en retard de ' + s.overdueDays + (s.overdueDays > 1 ? ' jours' : ' jour') }) : s.dueAmount > 0 ? h('p', { class: 'late', text: money(s.dueAmount) + ' à régler aujourd\'hui' }) : (s.balance > 0 && s.nextDue ? h('p', { class: 'meta', style: 'color:var(--muted);margin:0', text: 'Prochaine échéance : ' + frDate(s.nextDue) }) : (s.balance === 0 ? h('p', { class: 'ok', style: 'margin:0', text: 'Compte soldé' }) : null))
   );
+  if (c.lastRelanceAt) head.append(h('p', { class: 'meta', style: 'color:var(--muted);margin:6px 0 0', text: lastRelanceText(c) + ' à ' + frDateTime(c.lastRelanceAt).split(' à ')[1] }));
   app.append(head);
   app.append(h('div', { class: 'actions' },
     h('button', { class: 'btn pay', type: 'button', onclick: () => openPay(c.id) }, 'Encaisser'),
@@ -747,11 +815,22 @@ function openCredit(clientId) {
   syncCreditClient();
   $('#cName').value = ''; $('#cPhone').value = ''; $('#cAmount').value = ''; $('#cAmountEcho').textContent = '';
   fillNoteSuggestions();
-  $('#cDate').value = todayISO(); $('#cDue').value = ''; $('#cNote').value = ''; showError('#cError', '');
+  $('#cDate').value = todayISO(); $('#cDue').value = addDaysISO(todayISO(), 7); $('#cNote').value = ''; showError('#cError', '');
+  setCreditKind('credit');
   openDlg('dlgCredit');
   setTimeout(() => ($('#cClient').value === '__new' ? $('#cName') : $('#cAmount')).focus(), 50);
 }
 function syncCreditClient() { $('#cNewWrap').hidden = $('#cClient').value !== '__new'; }
+let creditKind = 'credit';
+function setCreditKind(kind) {
+  creditKind = kind;
+  document.querySelectorAll('#dlgCredit [data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+  const adv = kind === 'advance';
+  $('#cDueWrap').hidden = adv; $('#cQuickDue').hidden = adv;
+  $('#cKindHint').textContent = adv ? 'Argent versé par le client : il diminue ce qu\'il doit, ou reste en sa faveur.' : 'Ce que le client prend maintenant et paiera plus tard.';
+  $('label[for="cAmount"]').textContent = adv ? 'Montant reçu (FCFA)' : 'Montant (FCFA)';
+}
+document.querySelectorAll('#dlgCredit [data-kind]').forEach((b) => b.addEventListener('click', () => setCreditKind(b.dataset.kind)));
 $('#cClient').addEventListener('change', syncCreditClient);
 $('#cAmount').addEventListener('input', () => echoAmount('#cAmount', '#cAmountEcho'));
 $('#dlgCredit').addEventListener('click', (e) => {
@@ -765,7 +844,6 @@ $('#formCredit').addEventListener('submit', (ev) => {
   if (!amt.ok) return showError('#cError', amt.error);
   const date = $('#cDate').value; if (!ISO.test(date)) return showError('#cError', 'Choisissez la date du crédit.');
   const due = $('#cDue').value || null;
-  if (due && due < date) return showError('#cError', 'L\'échéance doit être le jour du crédit ou après.');
   let newClient = null;
   if (cid === '__new') {
     const name = $('#cName').value.trim();
@@ -778,9 +856,13 @@ $('#formCredit').addEventListener('submit', (ev) => {
     cid = newClient.id;
   } else if (!S.clients.some((c) => c.id === cid)) return showError('#cError', 'Choisissez un client.');
   if (newClient) S.clients.unshift(newClient);
-  S.entries.push({ id: uid(), clientId: cid, type: 'credit', amount: amt.value, date, dueDate: due, note: $('#cNote').value.trim().slice(0, 200), createdAt: new Date().toISOString() });
+  const note = $('#cNote').value.trim().slice(0, 200);
+  if (creditKind === 'advance') S.entries.push({ id: uid(), clientId: cid, type: 'payment', amount: amt.value, date, method: 'Avance', note, createdAt: new Date().toISOString() });
+  else S.entries.push({ id: uid(), clientId: cid, type: 'credit', amount: amt.value, date, dueDate: due, note, createdAt: new Date().toISOString() });
   closeDlg('dlgCredit');
-  commit(); toast('Crédit noté : ' + moneyPlain(amt.value));
+  commit();
+  const cl = S.clients.find((x) => x.id === cid); const bal = cl ? clientStats(cl, todayISO()).balance : 0;
+  toast((creditKind === 'advance' ? 'Avance reçue : ' : 'Crédit noté : ') + moneyPlain(amt.value) + (cl ? ' · ' + (bal > 0 ? 'doit ' + moneyPlain(bal) : bal < 0 ? 'en sa faveur ' + moneyPlain(-bal) : 'soldé') : ''));
   askPersist();
 });
 
@@ -858,16 +940,35 @@ function openWhatsApp(intl, text) {
 }
 function shopName() { return M.shop || 'ma boutique'; }
 function relanceText(c, tone) {
-  const s = clientStats(c, todayISO()); const amount = moneyPlain(Math.max(s.balance, 0)); const shop = shopName();
-  if (tone === 'ferme') return 'Bonjour ' + c.name + ', sauf erreur de notre part, ' + amount + ' restent dus chez ' + shop + (s.nextDue ? ' (échéance du ' + frDate(s.nextDue) + ')' : '') + '. Merci de régler par Wave, Orange Money, MTN MoMo ou en espèces.';
-  if (tone === 'urgente') return 'Bonjour ' + c.name + ', votre solde de ' + amount + ' chez ' + shop + (s.overdueDays ? ' est en retard de ' + s.overdueDays + ' jours' : ' est à régler') + '. Merci de nous contacter aujourd\'hui pour le régler.';
-  return 'Bonjour ' + c.name + ', petit rappel : il reste ' + amount + ' à régler chez ' + shop + '. Merci beaucoup !';
+  const s = clientStats(c, todayISO()); const shop = shopName();
+  const bal = Math.max(s.balance, 0);
+  const due = s.dueAmount > 0 ? s.dueAmount : bal;
+  const dueDate = s.oldestDue || s.nextDue;
+  const rest = bal > due ? ' (reste total : ' + moneyPlain(bal) + ')' : '';
+  const pay = 'Vous pouvez régler en espèces, par Wave, Orange Money ou MTN MoMo.';
+  if (tone === 'urgente') return 'Bonjour ' + c.name + ', votre crédit de ' + moneyPlain(due) + ' chez ' + shop + (dueDate ? ' devait être réglé le ' + frDate(dueDate) : ' est à régler') + (s.overdueDays ? ', soit ' + s.overdueDays + ' jour' + (s.overdueDays > 1 ? 's' : '') + ' de retard' : '') + rest + '. Merci de passer le régler aujourd\'hui. ' + pay;
+  if (tone === 'ferme') return 'Bonjour ' + c.name + ', sauf erreur de notre part, ' + moneyPlain(due) + ' restent dus chez ' + shop + (dueDate ? ' (échéance du ' + frDate(dueDate) + ')' : '') + rest + '. ' + pay;
+  return 'Bonjour ' + c.name + ', petit rappel : ' + moneyPlain(due) + ' sont à régler chez ' + shop + (dueDate ? (dueDate === todayISO() ? ' aujourd\'hui' : ' (échéance du ' + frDate(dueDate) + ')') : '') + rest + '. Merci beaucoup !';
+}
+function autoTone(c) { const s = clientStats(c, todayISO()); return s.overdueDays > 0 ? 'urgente' : 'amicale'; }
+function openSMS(intl, text) {
+  const a = document.createElement('a');
+  a.href = 'sms:+' + intl + '?&body=' + encodeURIComponent(text);
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function markRelanced(c, via) { c.lastRelanceAt = new Date().toISOString(); c.lastRelanceVia = via; commit(); }
+function quickRelance(id, via) {
+  const c = S.clients.find((x) => x.id === id); if (!c) return;
+  const ph = normPhone(c.phone); if (!ph.intl) { openClientEdit(id); return; }
+  const text = relanceText(c, autoTone(c));
+  if (via === 'sms') openSMS(ph.intl, text); else openWhatsApp(ph.intl, text);
+  markRelanced(c, via);
 }
 let relanceClient = null;
 function openRelance(id) {
   const c = S.clients.find((x) => x.id === id); if (!c) return;
   relanceClient = c; const s = clientStats(c, todayISO());
-  setTone(s.overdueAmount > 0 ? 'urgente' : 'amicale'); showError('#rError', ''); openDlg('dlgRelance');
+  setTone(s.overdueDays > 0 ? 'urgente' : 'amicale'); showError('#rError', ''); openDlg('dlgRelance');
 }
 function setTone(tone) {
   document.querySelectorAll('#dlgRelance [data-tone]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tone === tone)));
@@ -877,7 +978,12 @@ document.querySelectorAll('#dlgRelance [data-tone]').forEach((b) => b.addEventLi
 $('#rSend').addEventListener('click', () => {
   const ph = normPhone(relanceClient.phone); if (!ph.intl) return showError('#rError', 'Ajoutez un numéro WhatsApp à ce client.');
   const t = $('#rText').value.trim(); if (!t) return showError('#rError', 'Le message est vide.');
-  openWhatsApp(ph.intl, t); closeDlg('dlgRelance');
+  openWhatsApp(ph.intl, t); closeDlg('dlgRelance'); markRelanced(relanceClient, 'wa');
+});
+$('#rSms').addEventListener('click', () => {
+  const ph = normPhone(relanceClient.phone); if (!ph.intl) return showError('#rError', 'Ajoutez un numéro à ce client.');
+  const t = $('#rText').value.trim(); if (!t) return showError('#rError', 'Le message est vide.');
+  openSMS(ph.intl, t); closeDlg('dlgRelance'); markRelanced(relanceClient, 'sms');
 });
 function statementLines(c) {
   const s = clientStats(c, todayISO());
@@ -1047,8 +1153,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 /* ============ Boutons principaux et démarrage ============ */
-$('#btnCredit').addEventListener('click', () => openCredit());
-$('#btnPay').addEventListener('click', () => openPay());
+$('#btnCredit').addEventListener('click', () => openCredit(view.name === 'client' ? view.id : undefined));
+$('#btnPay').addEventListener('click', () => openPay(view.name === 'client' ? view.id : undefined));
 loadAll();
 { const m = /^#client=(.+)$/.exec(location.hash); if (m && S.clients.some((c) => c.id === decodeURIComponent(m[1]))) view = { name: 'client', id: decodeURIComponent(m[1]) }; }
 history.replaceState({ name: view.name, id: view.id }, '', location.href);
