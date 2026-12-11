@@ -2,6 +2,13 @@
 
 Carnet de crédits clients pour boutiques et commerçants. Fonctionne sans connexion après la première ouverture. Les données restent sur le téléphone de l'utilisateur : aucun compte, aucun serveur.
 
+## Utilisation
+
+- **À l'ouverture** : la liste « À relancer aujourd'hui » montre les clients dont l'échéance est dépassée ou tombe aujourd'hui, avec le montant dû. Les plus en retard sont en haut.
+- **+ Mouvement** (toujours en bas de l'écran) : *Crédit accordé* (échéance par défaut dans 7 jours, modifiable) ou *Avance reçue* (diminue ce que doit le client, ou reste en sa faveur).
+- **Encaisser** : paiement partiel ou total. Les paiements soldent d'abord les crédits les plus anciens. À 0 FCFA, le client quitte les relances et passe « Soldé ».
+- **WhatsApp / SMS** : un toucher ouvre le message déjà rédigé (nom, montant dû, échéance). La date de la dernière relance est notée sur la fiche.
+
 ## Contenu du dépôt
 
 | Fichier | Rôle |

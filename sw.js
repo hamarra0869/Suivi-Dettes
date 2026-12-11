@@ -1,6 +1,6 @@
 /* Dekrou Cash — service worker.
    À CHAQUE nouvelle version de l'appli : changer VERSION ci-dessous (sinon les téléphones ne voient pas la mise à jour). */
-const VERSION = '2.0.4';
+const VERSION = '2.1.0';
 const CACHE = 'dekrou-cash-' + VERSION;
 const FILES = [
   './',
